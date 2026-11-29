@@ -1709,7 +1709,7 @@ def generate_dashboard(
     if (fullOutput.length === 0) return;
 
     // Join strictly by newline without trailing commas so TradingView imports cleanly
-    const textToCopy = fullOutput.join('\r\n');
+    const textToCopy = fullOutput.join('\\r\\n');
     navigator.clipboard.writeText(textToCopy).then(() => {{
       const originalHtml = btn.innerHTML;
       btn.classList.add('copied');
