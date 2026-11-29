@@ -1701,15 +1701,14 @@ def generate_dashboard(
 
       if (tickers.length > 0) {{
         fullOutput.push(`### ${{item.tag}}`);
-        tickers.forEach(t => fullOutput.push(t));
+        fullOutput.push(tickers.map(t => t + ',').join('\\n'));
         totalTickersCount += tickers.length;
       }}
     }});
 
     if (fullOutput.length === 0) return;
 
-    // Join strictly by newline without trailing commas so TradingView imports cleanly
-    const textToCopy = fullOutput.join('\\r\\n');
+    const textToCopy = fullOutput.join('\\n');
     navigator.clipboard.writeText(textToCopy).then(() => {{
       const originalHtml = btn.innerHTML;
       btn.classList.add('copied');
