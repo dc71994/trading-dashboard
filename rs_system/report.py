@@ -655,17 +655,58 @@ def generate_dashboard(
   /* ── Header ── */
   .header {{
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     padding: 32px 0 24px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 32px;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 16px;
   }}
   .header h1 {{ font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }}
   .header h1 span {{ color: var(--accent); }}
+  .header-actions {{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }}
   .header .date {{ font-family: var(--mono); font-size: 13px; color: var(--text-muted); }}
+
+  .copy-all-tagged-btn {{
+    padding: 8px 16px;
+    background: rgba(0, 230, 118, 0.08);
+    border: 1px solid rgba(0, 230, 118, 0.4);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }}
+  .copy-all-tagged-btn::before, .copy-all-tagged-btn::after {{
+    content: '';
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-color: var(--accent);
+    border-style: solid;
+  }}
+  .copy-all-tagged-btn::before {{ top: -1px; left: -1px; border-width: 1px 0 0 1px; }}
+  .copy-all-tagged-btn::after {{ bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }}
+  .copy-all-tagged-btn:hover {{
+    background: rgba(0, 230, 118, 0.18);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px rgba(0, 230, 118, 0.25);
+  }}
+  .copy-all-tagged-btn.copied {{
+    background: var(--accent);
+    color: #000;
+  }}
 
   /* ── Stats Bar ── */
   .stats-bar {{ display: flex; gap: 16px; margin-bottom: 36px; flex-wrap: wrap; }}
@@ -872,7 +913,13 @@ def generate_dashboard(
   <!-- Header -->
   <div class="header">
     <h1><span>//</span> RS System — NSE Full Market</h1>
-    <div class="date">Generated: {date_stamp}</div>
+    <div class="header-actions">
+      <button class="copy-all-tagged-btn" onclick="copyAllTaggedLists(this)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+        Copy All Lists with Tags
+      </button>
+      <div class="date">Generated: {date_stamp}</div>
+    </div>
   </div>
 
   <!-- Stats Bar -->
@@ -1598,9 +1645,11 @@ def generate_dashboard(
     const rows = table.querySelectorAll('tbody tr');
     const tickers = [];
     rows.forEach(row => {{
-      const tickerSpan = row.querySelector('.mono');
-      if (tickerSpan) {{
-        tickers.push('NSE:' + tickerSpan.textContent.trim());
+      if (row.style.display !== 'none') {{
+        const tickerSpan = row.querySelector('.mono');
+        if (tickerSpan) {{
+          tickers.push('NSE:' + tickerSpan.textContent.trim());
+        }}
       }}
     }});
     
@@ -1615,6 +1664,60 @@ def generate_dashboard(
         btn.innerHTML = originalHtml;
         btn.style.color = '';
       }}, 1500);
+    }});
+  }}
+
+  // ── Master Copy All Tagged Lists for TradingView ──
+  function copyAllTaggedLists(btn) {{
+    const listDefs = [
+      {{ id: 'table-firstconsol', tag: '01. BIG BASE & 1ST CONSOLIDATION' }},
+      {{ id: 'table-basing', tag: '02. BASING SETUPS' }},
+      {{ id: 'table-launchpad', tag: '03. LAUNCH PADS' }},
+      {{ id: 'table-reclaim10', tag: '04. 10 SMA RECLAIM' }},
+      {{ id: 'table-iporeclaim10', tag: '05. IPO 10 SMA RECLAIM' }},
+      {{ id: 'table-breakaway', tag: '06. BREAKAWAY GAPS' }},
+      {{ id: 'table-gaphold', tag: '07. GAP & HOLD' }},
+      {{ id: 'table-ipogap', tag: '08. IPO GAPS' }},
+      {{ id: 'table-leaders', tag: '09. LEADERS IN LEADING GROUPS' }}
+    ];
+
+    let fullOutput = [];
+    let totalTickersCount = 0;
+
+    listDefs.forEach(item => {{
+      const table = document.getElementById(item.id);
+      if (!table) return;
+      const rows = table.querySelectorAll('tbody tr');
+      const tickers = [];
+      rows.forEach(row => {{
+        if (row.style.display !== 'none') {{
+          const tickerSpan = row.querySelector('.mono');
+          if (tickerSpan) {{
+            const t = tickerSpan.textContent.trim();
+            if (t && t !== '—') tickers.push('NSE:' + t);
+          }}
+        }}
+      }});
+
+      if (tickers.length > 0) {{
+        fullOutput.push(`### ${{item.tag}}`);
+        fullOutput.push(tickers.join(','));
+        fullOutput.push(''); // blank line between sections
+        totalTickersCount += tickers.length;
+      }}
+    }});
+
+    if (fullOutput.length === 0) return;
+
+    const textToCopy = fullOutput.join('\\n');
+    navigator.clipboard.writeText(textToCopy).then(() => {{
+      const originalHtml = btn.innerHTML;
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Copied (${{totalTickersCount}} tickers across ${{fullOutput.length / 3}} lists)!`;
+      setTimeout(() => {{
+        btn.classList.remove('copied');
+        btn.innerHTML = originalHtml;
+      }}, 2500);
     }});
   }}
 
