@@ -1701,19 +1701,19 @@ def generate_dashboard(
 
       if (tickers.length > 0) {{
         fullOutput.push(`### ${{item.tag}}`);
-        fullOutput.push(tickers.join(','));
-        fullOutput.push(''); // blank line between sections
+        tickers.forEach(t => fullOutput.push(t));
         totalTickersCount += tickers.length;
       }}
     }});
 
     if (fullOutput.length === 0) return;
 
-    const textToCopy = fullOutput.join('\\n');
+    // Join strictly by newline without trailing commas so TradingView imports cleanly
+    const textToCopy = fullOutput.join('\r\n');
     navigator.clipboard.writeText(textToCopy).then(() => {{
       const originalHtml = btn.innerHTML;
       btn.classList.add('copied');
-      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Copied (${{totalTickersCount}} tickers across ${{fullOutput.length / 3}} lists)!`;
+      btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Copied (${{totalTickersCount}} tickers across ${{listDefs.length}} lists)!`;
       setTimeout(() => {{
         btn.classList.remove('copied');
         btn.innerHTML = originalHtml;
