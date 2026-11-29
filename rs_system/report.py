@@ -134,6 +134,7 @@ def generate_dashboard(
     breakaway_gaps_df: pd.DataFrame = None,
     gap_and_hold_df: pd.DataFrame = None,
     ipo_gaps_df: pd.DataFrame = None,
+    first_consol_df: pd.DataFrame = None,
     prices: dict = None,
 ) -> str:
     ensure_output_dir()
@@ -156,7 +157,7 @@ def generate_dashboard(
     candidate_tickers = set()
     for df_cand in [
         basing_df, launch_pad_df, reclaimed_10_sma_df, ipo_reclaimed_10_sma_df,
-        breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df
+        breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df
     ]:
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
             candidate_tickers.update(df_cand['Ticker'].dropna().tolist())
@@ -560,6 +561,49 @@ def generate_dashboard(
                 <div class="chart-card-canvas" id="chart-ipogap-{ticker_clean}"></div>
             </div>"""
 
+    # ── Build Big Base + First Consolidation rows & cards ──
+    first_consol_rows = ""
+    first_consol_cards = ""
+    first_consol_count = 0
+    if first_consol_df is not None:
+        first_consol_count = len(first_consol_df)
+        for i, (_, row) in enumerate(first_consol_df.iterrows()):
+            ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
+            price = row.get('Current_Price', 0)
+            rs_val = int(row.get('RS_Percentile', 0))
+            pct_high = row.get('Pct_From_High', 0)
+            ind_name = row.get('Industry', 'Unknown')
+            c_days = int(row.get('First_Consol_Days', 0))
+            c_dd = row.get('First_Consol_DD', 0)
+            b_gain = row.get('First_Breakout_Gain', 0)
+            b_bars = int(row.get('First_Base_Bars', 0))
+            v_dry = row.get('First_Vol_Dry_Ratio', 1.0)
+            first_consol_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <td class="rank-cell">{i + 1}</td>
+                <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
+                <td class="industry-cell">{ind_name}</td>
+                <td>{row.get('Sector', '—')}</td>
+                <td>₹{_format_num(price)}</td>
+                <td><span style="color:var(--accent); font-weight:600;">{c_days}d</span> ({c_dd:.1f}%)</td>
+                <td style="color:#00e5ff; font-weight:600;">+{b_gain:.1f}%</td>
+                <td>{b_bars}d (~{b_bars//21}m)</td>
+                <td style="color:{'#00e676' if v_dry <= 0.6 else '#ffee58'}; font-family:var(--mono); font-weight:600;">{v_dry:.2f}x</td>
+                <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+                <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            </tr>"""
+            first_consol_cards += f"""
+            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <div class="chart-card-header">
+                    <div class="chart-card-title">
+                        {get_copy_html(ticker_clean)}
+                        <span class="chart-card-rs">RS {rs_val}</span>
+                    </div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">{c_days}d Flag ({c_dd:.1f}%)</span> · <span style="color:#00e5ff;">Breakout +{b_gain:.1f}%</span></div>
+                </div>
+                <div class="chart-card-canvas" id="chart-firstconsol-{ticker_clean}"></div>
+            </div>"""
+
     # ── Assemble stats ──
     total_stocks = len(stock_rs)
     total_industries = len(industry_rs)
@@ -858,6 +902,7 @@ def generate_dashboard(
     <button class="tab-btn" onclick="showTab('industries')">// Top Industries</button>
     <button class="tab-btn" onclick="showTab('stocks')">// Top Stocks</button>
     <button class="tab-btn" onclick="showTab('leaders')">// Leaders × Top Groups</button>
+    <button class="tab-btn" onclick="showTab('firstconsol')" style="color:#00e5ff;">// Big Base & 1st Consolidation</button>
     <button class="tab-btn" onclick="showTab('basing')" style="color:var(--accent);">// Basing Setups</button>
     <button class="tab-btn" onclick="showTab('launchpad')" style="color:var(--accent);">// Launch Pads</button>
     <button class="tab-btn" onclick="showTab('reclaim10')" style="color:var(--accent);">// 10 SMA Reclaim</button>
@@ -1471,6 +1516,66 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: Big Base & First Consolidation -->
+  <div id="tab-firstconsol" class="tab-panel">
+    <div class="section" style="margin-top: 24px;">
+      <div class="section-header">
+        <div class="section-header-left">
+          <span class="section-num" style="color:#00e5ff; background:rgba(0,229,255,0.12);">05</span>
+          <span class="section-title">Big Base & 1st Consolidation ({first_consol_count})</span>
+          <div class="view-switch" style="margin-left:12px;">
+            <button class="view-switch-btn active" onclick="switchView('firstconsol', 'table')" id="btn-view-firstconsol-table">≡ Table</button>
+            <button class="view-switch-btn" onclick="switchView('firstconsol', 'grid')" id="btn-view-firstconsol-grid">⊞ Chart Grid</button>
+          </div>
+          <div class="view-switch col-switch" id="col-switch-firstconsol" style="margin-left:8px; display:none;">
+            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-firstconsol">2 View</button>
+            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-firstconsol">3 View</button>
+          </div>
+          <select id="grid-ma-filter-firstconsol" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
+            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
+            <option value="10-20-50">MAs: 10 + 20 + 50</option>
+            <option value="all">MAs: All (10, 20, 50, 200)</option>
+            <option value="none">MAs: None (Candles Only)</option>
+          </select>
+          <select id="grid-bars-filter-firstconsol" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
+            <option value="120">Bars: 120 (~6M)</option>
+            <option value="60">Bars: 60 (~3M)</option>
+            <option value="180">Bars: 180 (~9M)</option>
+            <option value="250">Bars: 250 (1 Year)</option>
+          </select>
+          <span id="firstconsol-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+        </div>
+        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-firstconsol')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copy
+        </button>
+      </div>
+      <div class="table-wrap" id="view-table-firstconsol">
+        <table id="table-firstconsol">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Industry</th>
+              <th>Sector</th>
+              <th>Price</th>
+              <th>Flag Duration</th>
+              <th>Breakout Gain</th>
+              <th>Prior Base</th>
+              <th>Vol Contraction</th>
+              <th>RS</th>
+              <th>Avg Vol</th>
+            </tr>
+          </thead>
+          <tbody>{first_consol_rows}</tbody>
+        </table>
+      </div>
+      <div class="chart-grid" id="view-grid-firstconsol" style="display:none;">
+        {first_consol_cards}
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script>
@@ -1630,6 +1735,7 @@ def generate_dashboard(
     updateInsights('table-breakaway', 'breakaway-insights');
     updateInsights('table-gaphold', 'gaphold-insights');
     updateInsights('table-ipogap', 'ipogap-insights');
+    updateInsights('table-firstconsol', 'firstconsol-insights');
   }}, 100);
 
   // ── Table sorting ──
@@ -1892,7 +1998,7 @@ def generate_dashboard(
 
   function updateGlobalCols(cols) {{
     currentGridCols = cols;
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
       const grid = document.getElementById(`view-grid-${{k}}`);
       if (grid) {{
         if (cols === 2) {{
@@ -1949,7 +2055,7 @@ def generate_dashboard(
   function updateGlobalMA(val) {{
     currentMAMode = val;
     // sync all MA dropdowns across tabs
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
       const sel = document.getElementById(`grid-ma-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
@@ -1969,7 +2075,7 @@ def generate_dashboard(
     const count = parseInt(val, 10);
     currentBarsCount = count;
     // sync all bars dropdowns across tabs
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
       const sel = document.getElementById(`grid-bars-filter-${{k}}`);
       if (sel) sel.value = val;
     }});

@@ -193,6 +193,61 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
                             
                         break # Found most recent prominent gap
 
+        # --- Big Base + First Consolidation Analysis ---
+        is_first_consolidation = False
+        first_consol_days = 0
+        first_consol_dd = 0.0
+        first_breakout_gain = 0.0
+        first_base_bars = 0
+        first_base_depth = 0.0
+        first_vol_dry_ratio = 1.0
+
+        if len(df) >= 160:
+            # 1. First consolidation window: peak within last 4 to 28 trading days
+            recent_sub = df.iloc[-35:]
+            pk_idx_loc = recent_sub['High'].argmax()
+            pk_idx = len(df) - 35 + pk_idx_loc
+            ds_peak = len(df) - 1 - pk_idx
+
+            if 4 <= ds_peak <= 28:
+                pk_val = df['High'].iloc[pk_idx]
+                pb_dd = ((current_price / pk_val) - 1) * 100
+
+                # Orderly consolidation: -1% to -14%
+                if -14.0 <= pb_dd <= 0:
+                    # 2. Breakout Leg: Search back 15 to 45 bars prior to the peak
+                    leg_start = max(0, pk_idx - 45)
+                    leg_low_loc = df['Low'].iloc[leg_start:pk_idx].argmin()
+                    leg_low_idx = leg_start + leg_low_loc
+                    leg_low_val = df['Low'].iloc[leg_low_idx]
+
+                    b_gain = ((pk_val / leg_low_val) - 1) * 100 if leg_low_val > 0 else 0
+                    if 20.0 <= b_gain <= 90.0:
+                        # 3. Big Base prior to breakout: >= 55 bars, depth <= 36%
+                        if leg_low_idx >= 55:
+                            b_start = max(0, leg_low_idx - 130)
+                            b_sub = df.iloc[b_start:leg_low_idx]
+                            b_bars = len(b_sub)
+                            b_high = b_sub['High'].max()
+                            b_low = b_sub['Low'].min()
+                            b_dd = ((b_low / b_high) - 1) * 100 if b_high > 0 else 0
+
+                            if b_bars >= 55 and b_dd >= -36.0:
+                                # 4. Holding above or within 2% of the prior big base high
+                                if current_price >= (b_high * 0.98):
+                                    # 5. Volume contraction ratio
+                                    v_5d = df['Volume'].iloc[-5:].mean()
+                                    v_50d = df['Volume'].iloc[-50:].mean()
+                                    v_dry = (v_5d / v_50d) if v_50d > 0 else 1.0
+
+                                    is_first_consolidation = True
+                                    first_consol_days = ds_peak
+                                    first_consol_dd = pb_dd
+                                    first_breakout_gain = b_gain
+                                    first_base_bars = b_bars
+                                    first_base_depth = b_dd
+                                    first_vol_dry_ratio = v_dry
+
         results.append({
             'Ticker': ticker,
             'Current_Price': current_price,
@@ -228,7 +283,14 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'Gap_Days_Ago': gap_days_ago,
             'Gap_Pct': gap_pct,
             'Gap_Day_Low': gap_day_low,
-            'Gap_RVOL': gap_rvol
+            'Gap_RVOL': gap_rvol,
+            'Is_First_Consolidation': is_first_consolidation,
+            'First_Consol_Days': first_consol_days,
+            'First_Consol_DD': first_consol_dd,
+            'First_Breakout_Gain': first_breakout_gain,
+            'First_Base_Bars': first_base_bars,
+            'First_Base_Depth': first_base_depth,
+            'First_Vol_Dry_Ratio': first_vol_dry_ratio
         })
 
         
@@ -240,7 +302,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'Return_1W', 'Return_1M', 'Return_3M', 'Return_6M',
             'RS_Composite', 'RS_Percentile',
             'SMA_10', 'EMA_10', 'EMA_20', 'SMA_50', 'SMA_100', 'SMA_200', 'SMA_50_Rising', 'SMA_200_Rising', 'Base_Low_Price', 'Listing_Bars', 'Listing_Day_Low', 'Reclaimed_10_SMA', 'Days_Since_Peak', 'Max_Base_DD', 'Prior_Leg_Gain', 'Vol_Dry_Up',
-            'Has_Breakaway_Gap', 'Is_Gap_And_Hold', 'Is_IPO_Gap', 'Gap_Days_Ago', 'Gap_Pct', 'Gap_Day_Low', 'Gap_RVOL'
+            'Has_Breakaway_Gap', 'Is_Gap_And_Hold', 'Is_IPO_Gap', 'Gap_Days_Ago', 'Gap_Pct', 'Gap_Day_Low', 'Gap_RVOL',
+            'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio'
         ])
         
     # Rank and calculate percentile (0-99)
@@ -694,4 +757,35 @@ def find_ipo_gap_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.Da
     
     filtered = df[ipo_age & floor_cond & near_high].copy()
     filtered = filtered.sort_values(by='RS_Percentile', ascending=False).reset_index(drop=True)
+    return filtered
+
+
+def find_first_consolidation_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """
+    Finds Stage 2 stocks breaking out of a big base (4 to 9 months) and now forming their
+    FIRST orderly consolidation / flag / pause right above the base pivot.
+    """
+    if stock_rs.empty or universe.empty:
+        return pd.DataFrame()
+        
+    merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
+    if 'Is_First_Consolidation' not in merged.columns:
+        return pd.DataFrame()
+        
+    df = merged[merged['Is_First_Consolidation'] == True].copy()
+    if df.empty:
+        return df
+        
+    # Stage 2 trend alignment: Price > 200 SMA, 50 SMA > 200 SMA, 200 SMA rising
+    trend_200 = df['SMA_200'].notna() & (df['Current_Price'] > df['SMA_200'])
+    trend_50 = df['SMA_50'].notna() & (df['SMA_50'] > df['SMA_200'])
+    
+    # RS Filter: RS >= 75
+    rs_cond = df['RS_Percentile'] >= 75
+    
+    # Orderly pause: within 14% of peak
+    pullback_cond = df['First_Consol_DD'] >= -14.0
+    
+    filtered = df[trend_200 & trend_50 & rs_cond & pullback_cond].copy()
+    filtered = filtered.sort_values(by=['RS_Percentile', 'First_Consol_Days'], ascending=[False, True]).reset_index(drop=True)
     return filtered

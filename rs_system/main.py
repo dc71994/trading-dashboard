@@ -31,6 +31,7 @@ from .rs_engine import (
     find_breakaway_gap_stocks,
     find_gap_and_hold_stocks,
     find_ipo_gap_stocks,
+    find_first_consolidation_stocks,
 )
 from .report import (
     export_all_stocks,
@@ -208,6 +209,7 @@ def main():
     breakaway_gaps = find_breakaway_gap_stocks(stock_rs, universe)
     gap_and_hold = find_gap_and_hold_stocks(stock_rs, universe)
     ipo_gaps = find_ipo_gap_stocks(stock_rs, universe)
+    first_consol = find_first_consolidation_stocks(stock_rs, universe)
 
     export_all_stocks(stock_rs)
     export_top_industries(industry_rs)
@@ -222,6 +224,7 @@ def main():
     breakaway_gaps.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Breakaway_Gaps_{date_stamp}.csv'), index=False)
     gap_and_hold.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Gap_And_Hold_{date_stamp}.csv'), index=False)
     ipo_gaps.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_IPO_Gaps_{date_stamp}.csv'), index=False)
+    first_consol.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
 
     if not args.no_dashboard:
         html_path = generate_dashboard(
@@ -233,6 +236,7 @@ def main():
             breakaway_gaps_df=breakaway_gaps,
             gap_and_hold_df=gap_and_hold,
             ipo_gaps_df=ipo_gaps,
+            first_consol_df=first_consol,
             prices=prices
         )
         print(f"  → {html_path}")
