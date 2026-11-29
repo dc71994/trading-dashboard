@@ -490,6 +490,7 @@ BORORENEW.NS,Process Industries,Industrial Specialties
 BOROSCI.NS,Process Industries,Containers/Packaging
 BOSCHLTD.NS,Producer Manufacturing,Auto Parts: OEM
 BOSCH_HCIL.NS,Consumer Durables,Electronics/Appliances
+BOSS.NS,Producer Manufacturing,Industrial Machinery
 BPCL.NS,Energy Minerals,Oil Refining/Marketing
 BPL.NS,Electronic Technology,Telecommunications Equipment
 BPLPHARMA.NS,Health Technology,Pharmaceuticals: Major
@@ -1162,6 +1163,7 @@ HEADSUP.NS,Retail Trade,Apparel/Footwear Retail
 HEALTHX.NS,Retail Trade,Internet Retail
 HECPROJECT.NS,Industrial Services,Engineering & Construction
 HEGAM.NS,Electronic Technology,Electronic Components
+HEGRAPHITE.NS,Producer Manufacturing,Electrical Products
 HEIDELBERG.NS,Non-Energy Minerals,Construction Materials
 HEMIPROP.NS,Finance,Real Estate Development
 HERANBA.NS,Process Industries,Chemicals: Agricultural
@@ -1588,7 +1590,6 @@ LAHOTIOV.NS,Process Industries,Textiles
 LAKPRE.NS,Producer Manufacturing,Metal Fabrication
 LAKSHMIMIL.NS,Process Industries,Textiles
 LAKSHYA.NS,Industrial Services,Engineering & Construction
-LAL.NS,Consumer Non-Durables,Apparel/Footwear
 LALITHAA.NS,Retail Trade,Specialty Stores
 LALPATHLAB.NS,Health Services,Medical/Nursing Services
 LAMBODHARA.NS,Process Industries,Textiles
@@ -1673,6 +1674,7 @@ MAGADSUGAR.NS,Process Industries,Agricultural Commodities/Milling
 MAGNUM.NS,Process Industries,Pulp & Paper
 MAGSON.NS,Retail Trade,Food Retail
 MAHABANK.NS,Finance,Major Banks
+MAHACOAL.NS,Energy Minerals,Coal
 MAHAPEXLTD.NS,Finance,Finance/Rental/Leasing
 MAHASTEEL.NS,Non-Energy Minerals,Steel
 MAHEPC.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
@@ -1834,6 +1836,7 @@ MONEYVIEW.NS,Finance,Finance/Rental/Leasing
 MONOLITH.NS,Non-Energy Minerals,Construction Materials
 MONOPHARMA.NS,Distribution Services,Medical Distributors
 MONTECARLO.NS,Consumer Non-Durables,Apparel/Footwear
+MONTEIL.NS,Consumer Non-Durables,Apparel/Footwear
 MORARJEE.NS,Process Industries,Textiles
 MOREPENLAB.NS,Health Technology,Pharmaceuticals: Major
 MOS.NS,Technology Services,Internet Software/Services
@@ -2933,6 +2936,7 @@ TRANSCOR.NS,Commercial Services,Miscellaneous Commercial Services
 TRANSPEK.NS,Process Industries,Chemicals: Specialty
 TRANSRAILL.NS,Industrial Services,Engineering & Construction
 TRANSTEEL.NS,Producer Manufacturing,Office Equipment/Supplies
+TRANSWIND.NS,Industrial Services,Engineering & Construction
 TRANSWORLD.NS,Transportation,Marine Shipping
 TRAVELFOOD.NS,Consumer Services,Restaurants
 TREEHOUSE.NS,Consumer Services,Other Consumer Services
@@ -3037,7 +3041,6 @@ VARDHACRLC.NS,Consumer Non-Durables,Apparel/Footwear
 VARDMNPOLY.NS,Process Industries,Textiles
 VARMORA.NS,Producer Manufacturing,Building Products
 VARROC.NS,Producer Manufacturing,Auto Parts: OEM
-VASA.NS,Process Industries,Textiles
 VASCONEQ.NS,Industrial Services,Engineering & Construction
 VASUPRADA.NS,Consumer Non-Durables,Food: Specialty/Candy
 VASWANI.NS,Non-Energy Minerals,Steel
@@ -3156,6 +3159,7 @@ WALPAR.NS,Health Technology,Pharmaceuticals: Other
 WANBURY.NS,Health Technology,Pharmaceuticals: Major
 WARDINMOBI.NS,Finance,Real Estate Development
 WATERBASE.NS,Process Industries,Agricultural Commodities/Milling
+WATRANA.NS,Finance,Finance/Rental/Leasing
 WCIL.NS,Transportation,Air Freight/Couriers
 WEALTH.NS,Finance,Investment Managers
 WEBELSOLAR.NS,Electronic Technology,Semiconductors
