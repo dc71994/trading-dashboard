@@ -261,6 +261,7 @@ ASAHIINDIA.NS,Consumer Durables,Home Furnishings
 ASAHISONG.NS,Process Industries,Chemicals: Specialty
 ASAL.NS,Producer Manufacturing,Auto Parts: OEM
 ASALCBR.NS,Consumer Non-Durables,Beverages: Alcoholic
+ASCOM.NS,Finance,Finance/Rental/Leasing
 ASHALOG.NS,Transportation,Air Freight/Couriers
 ASHAPURMIN.NS,Non-Energy Minerals,Other Metals/Minerals
 ASHIANA.NS,Finance,Real Estate Development
@@ -950,6 +951,7 @@ FLUOROCHEM.NS,Process Industries,Chemicals: Specialty
 FLYSBS.NS,Transportation,Airlines
 FMGOETZE.NS,Producer Manufacturing,Industrial Machinery
 FMNL.NS,Transportation,Air Freight/Couriers
+FOCE.NS,Consumer Durables,Other Consumer Specialties
 FOCUS.NS,Producer Manufacturing,Electrical Products
 FONEBOX.NS,Retail Trade,Electronics/Appliance Stores
 FOODSIN.NS,Consumer Non-Durables,Food: Specialty/Candy
@@ -1062,6 +1064,7 @@ GOKUL.NS,Process Industries,Agricultural Commodities/Milling
 GOKULAGRO.NS,Process Industries,Agricultural Commodities/Milling
 GOLDENTOBC.NS,Finance,Real Estate Development
 GOLDIAM.NS,Consumer Durables,Other Consumer Specialties
+GOLDKART.NS,Retail Trade,Specialty Stores
 GOLDSTAR.NS,Producer Manufacturing,Electrical Products
 GOLDTECH.NS,Technology Services,Information Technology Services
 GOODLUCK.NS,Non-Energy Minerals,Steel
@@ -2137,7 +2140,6 @@ PIRAMALFIN.NS,Finance,Finance/Rental/Leasing
 PITTIENG.NS,Producer Manufacturing,Industrial Machinery
 PIXTRANS.NS,Producer Manufacturing,Miscellaneous Manufacturing
 PKTEA.NS,Process Industries,Agricultural Commodities/Milling
-PLADAINFO.NS,Commercial Services,Miscellaneous Commercial Services
 PLASTIBLEN.NS,Process Industries,Chemicals: Major Diversified
 PLATIND.NS,Process Industries,Chemicals: Major Diversified
 PLAZACABLE.NS,Producer Manufacturing,Electrical Products
@@ -2912,6 +2914,7 @@ TINNARUBR.NS,Process Industries,Industrial Specialties
 TIPSFILMS.NS,Consumer Services,Movies/Entertainment
 TIPSMUSIC.NS,Consumer Services,Movies/Entertainment
 TIRUMALCHM.NS,Process Industries,Chemicals: Specialty
+TIRUPATI.NS,Process Industries,Containers/Packaging
 TIRUPATIFL.NS,Producer Manufacturing,Industrial Conglomerates
 TITAGARH.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 TITAN.NS,Consumer Durables,Other Consumer Specialties
@@ -3059,7 +3062,6 @@ VENKEYS.NS,Process Industries,Agricultural Commodities/Milling
 VENTIVE.NS,Consumer Services,Hotels/Resorts/Cruise lines
 VENUSPIPES.NS,Non-Energy Minerals,Steel
 VENUSREM.NS,Health Technology,Pharmaceuticals: Major
-VERA.NS,Process Industries,Textiles
 VERANDA.NS,Commercial Services,Miscellaneous Commercial Services
 VERITAAS.NS,Commercial Services,Advertising/Marketing Services
 VERTEXPLUS.NS,Commercial Services,Miscellaneous Commercial Services
