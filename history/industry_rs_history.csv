@@ -2092,17 +2092,17 @@ Date,Industry,Rank,Median_RS
 2026-12-01,Financial Conglomerates,9,44.5
 2026-12-01,Marine Shipping,10,65.0
 2026-12-01,Electronic Production Equipment,11,52.5
-2026-12-01,Oil Refining/Marketing,12,54.0
-2026-12-01,Medical Specialties,13,22.0
-2026-12-01,Household/Personal Care,14,45.5
+2026-12-01,Household/Personal Care,12,45.5
+2026-12-01,Oil Refining/Marketing,13,54.0
+2026-12-01,Medical Specialties,14,22.0
 2026-12-01,Integrated Oil,15,39.5
 2026-12-01,Tobacco,16,36.0
 2026-12-01,Medical/Nursing Services,17,21.5
 2026-12-01,Investment Managers,18,32.0
 2026-12-01,Motor Vehicles,19,29.0
 2026-12-01,Auto Parts: OEM,20,24.0
-2026-12-01,Major Telecommunications,21,37.0
-2026-12-01,Investment Banks/Brokers,22,29.0
+2026-12-01,Investment Banks/Brokers,21,29.0
+2026-12-01,Major Telecommunications,22,37.0
 2026-12-01,Trucks/Construction/Farm Machinery,23,25.0
 2026-12-01,Internet Retail,24,25.5
 2026-12-01,Electronics Distributors,25,25.0
@@ -2117,8 +2117,8 @@ Date,Industry,Rank,Median_RS
 2026-12-01,Industrial Conglomerates,34,28.0
 2026-12-01,Electrical Products,35,16.5
 2026-12-01,Data Processing Services,36,27.0
-2026-12-01,Food: Meat/Fish/Dairy,37,0.0
-2026-12-01,Beverages: Alcoholic,38,0.0
+2026-12-01,Beverages: Alcoholic,37,0.0
+2026-12-01,Food: Meat/Fish/Dairy,38,0.0
 2026-12-01,Telecommunications Equipment,39,14.0
 2026-12-01,Industrial Specialties,40,8.0
 2026-12-01,Chemicals: Major Diversified,41,0.0
@@ -2137,8 +2137,8 @@ Date,Industry,Rank,Median_RS
 2026-12-01,Real Estate Development,54,0.0
 2026-12-01,Apparel/Footwear Retail,55,0.0
 2026-12-01,Other Metals/Minerals,56,8.5
-2026-12-01,Industrial Machinery,57,0.0
-2026-12-01,Chemicals: Specialty,58,2.5
+2026-12-01,Chemicals: Specialty,57,3.0
+2026-12-01,Industrial Machinery,58,0.0
 2026-12-01,Home Furnishings,59,0.0
 2026-12-01,Engineering & Construction,60,0.0
 2026-12-01,Agricultural Commodities/Milling,61,0.0
@@ -2148,21 +2148,21 @@ Date,Industry,Rank,Median_RS
 2026-12-01,Steel,65,0.0
 2026-12-01,Forest Products,66,4.0
 2026-12-01,Chemicals: Agricultural,67,0.0
-2026-12-01,Miscellaneous Commercial Services,68,0.0
-2026-12-01,Food: Specialty/Candy,69,0.0
-2026-12-01,Semiconductors,70,3.0
-2026-12-01,Alternative Power Generation,71,3.0
+2026-12-01,Food: Specialty/Candy,68,0.0
+2026-12-01,Miscellaneous Commercial Services,69,0.0
+2026-12-01,Alternative Power Generation,70,3.0
+2026-12-01,Semiconductors,71,3.0
 2026-12-01,Coal,72,2.0
-2026-12-01,Automotive Aftermarket,73,0.0
-2026-12-01,Building Products,74,0.0
-2026-12-01,Containers/Packaging,75,0.0
-2026-12-01,Oilfield Services/Equipment,76,0.0
-2026-12-01,Restaurants,77,0.0
-2026-12-01,Homebuilding,78,0.0
-2026-12-01,Electronics/Appliance Stores,79,0.0
-2026-12-01,Pulp & Paper,80,0.0
-2026-12-01,Miscellaneous Manufacturing,81,0.0
-2026-12-01,Multi-Line Insurance,82,0.0
-2026-12-01,Food: Major Diversified,83,0.0
+2026-12-01,Oilfield Services/Equipment,73,0.0
+2026-12-01,Electronic Equipment/Instruments,74,0.0
+2026-12-01,Automotive Aftermarket,75,0.0
+2026-12-01,Building Products,76,0.0
+2026-12-01,Containers/Packaging,77,0.0
+2026-12-01,Electronics/Appliance Stores,78,0.0
+2026-12-01,Restaurants,79,0.0
+2026-12-01,Homebuilding,80,0.0
+2026-12-01,Pulp & Paper,81,0.0
+2026-12-01,Food: Major Diversified,82,0.0
+2026-12-01,Multi-Line Insurance,83,0.0
 2026-12-01,Office Equipment/Supplies,84,0.0
-2026-12-01,Electronic Equipment/Instruments,85,0.0
+2026-12-01,Miscellaneous Manufacturing,85,0.0

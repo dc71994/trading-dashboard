@@ -295,28 +295,30 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             basing_rows += f"""
-            <tr data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <td class="rank-cell">{i + 1}</td>
                 <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
                 <td class="industry-cell">{ind_name}</td>
                 <td>{row.get('Sector', '—')}</td>
                 <td>₹{_format_num(price)}</td>
                 <td class="pct-high-cell" style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+                <td style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</td>
                 <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
                 <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
                 <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             basing_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
                         <span class="chart-card-rs">RS {rs_val}</span>
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-basing-{ticker_clean}"></div>
             </div>"""
@@ -369,9 +371,10 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             reclaimed_10_sma_rows += f"""
-            <tr data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <td class="rank-cell">{i + 1}</td>
                 <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
                 <td class="industry-cell">{ind_name}</td>
@@ -379,19 +382,20 @@ def generate_dashboard(
                 <td>₹{_format_num(price)}</td>
                 <td>{_format_ma(price, row.get('SMA_10'))}</td>
                 <td class="pct-high-cell" style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+                <td style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</td>
                 <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
                 <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
                 <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             reclaimed_10_sma_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
                         <span class="chart-card-rs">RS {rs_val}</span>
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-reclaim10-{ticker_clean}"></div>
             </div>"""
@@ -407,10 +411,11 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             listing_bars = int(row.get('Listing_Bars', 0))
             ipo_reclaimed_10_sma_rows += f"""
-            <tr data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <td class="rank-cell">{i + 1}</td>
                 <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
                 <td class="industry-cell">{ind_name}</td>
@@ -419,18 +424,19 @@ def generate_dashboard(
                 <td>{listing_bars}d</td>
                 <td>{_format_ma(price, row.get('SMA_10'))}</td>
                 <td class="pct-high-cell" style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+                <td style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</td>
                 <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
                 <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             ipo_reclaimed_10_sma_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
                         <span class="chart-card-rs">RS {rs_val}</span>
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · {listing_bars}d · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · {listing_bars}d · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-iporeclaim10-{ticker_clean}"></div>
             </div>"""
@@ -1130,13 +1136,14 @@ def generate_dashboard(
       <div class="section-header">
         <div class="section-header-left">
           <span class="section-num">05</span>
-          <span class="section-title">High Momentum Basing ({basing_count})</span>
+          <span class="section-title">High Momentum Basing (<span id="basing-count">{basing_count}</span>)</span>
           <select id="base-depth-filter" onchange="filterBasing()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
             <option value="35">Max 35% Depth</option>
             <option value="30">Max 30% Depth</option>
             <option value="25">Max 25% Depth</option>
             <option value="20">Max 20% Depth</option>
             <option value="15">Max 15% Depth</option>
+            <option value="10">Max 10% Depth</option>
           </select>
           <div class="view-switch" style="margin-left:12px;">
             <button class="view-switch-btn active" onclick="switchView('basing', 'table')" id="btn-view-basing-table">≡ Table</button>
@@ -1175,6 +1182,7 @@ def generate_dashboard(
               <th>Sector</th>
               <th>Price</th>
               <th>% From High</th>
+              <th>Base Depth</th>
               <th>3M</th>
               <th>6M</th>
               <th>RS</th>
@@ -1255,13 +1263,14 @@ def generate_dashboard(
       <div class="section-header">
         <div class="section-header-left">
           <span class="section-num">07</span>
-          <span class="section-title">10-Day SMA Reclaim ({reclaimed_10_sma_count})</span>
+          <span class="section-title">10-Day SMA Reclaim (<span id="reclaim-count">{reclaimed_10_sma_count}</span>)</span>
           <select id="reclaim-depth-filter" onchange="filterReclaim()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
             <option value="35">Max 35% Depth</option>
             <option value="30">Max 30% Depth</option>
             <option value="25">Max 25% Depth</option>
             <option value="20">Max 20% Depth</option>
             <option value="15">Max 15% Depth</option>
+            <option value="10">Max 10% Depth</option>
           </select>
           <div class="view-switch" style="margin-left:12px;">
             <button class="view-switch-btn active" onclick="switchView('reclaim10', 'table')" id="btn-view-reclaim10-table">≡ Table</button>
@@ -1301,6 +1310,7 @@ def generate_dashboard(
               <th>Price</th>
               <th>10 SMA</th>
               <th>% From High</th>
+              <th>Base Depth</th>
               <th>3M</th>
               <th>6M</th>
               <th>RS</th>
@@ -1322,13 +1332,14 @@ def generate_dashboard(
       <div class="section-header">
         <div class="section-header-left">
           <span class="section-num">08</span>
-          <span class="section-title">IPO 10-Day SMA Reclaim ({ipo_reclaimed_10_sma_count})</span>
+          <span class="section-title">IPO 10-Day SMA Reclaim (<span id="ipo-reclaim-count">{ipo_reclaimed_10_sma_count}</span>)</span>
           <select id="ipo-reclaim-depth-filter" onchange="filterIPOReclaim()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
             <option value="35">Max 35% Depth</option>
             <option value="30">Max 30% Depth</option>
             <option value="25">Max 25% Depth</option>
             <option value="20">Max 20% Depth</option>
             <option value="15">Max 15% Depth</option>
+            <option value="10">Max 10% Depth</option>
           </select>
           <div class="view-switch" style="margin-left:12px;">
             <button class="view-switch-btn active" onclick="switchView('iporeclaim10', 'table')" id="btn-view-iporeclaim10-table">≡ Table</button>
@@ -1369,6 +1380,7 @@ def generate_dashboard(
               <th>Age</th>
               <th>10 SMA</th>
               <th>% From High</th>
+              <th>Base Depth</th>
               <th>1M</th>
               <th>RS</th>
               <th>Avg Vol</th>
@@ -1730,79 +1742,45 @@ def generate_dashboard(
     event.target.classList.add('active');
   }}
 
-  // ── Basing Filter & Insights ──
+  function applyDepthFilter(selectId, tableId, gridId, countId, insightsId) {{
+    const maxDepth = parseFloat(document.getElementById(selectId).value) * -1;
+    const rows = document.querySelectorAll(`#${{tableId}} tbody tr`);
+    const cards = document.querySelectorAll(`#${{gridId}} .chart-card`);
+    let visibleCount = 0;
+
+    rows.forEach(row => {{
+      const baseDepth = parseFloat(row.getAttribute('data-base-depth'));
+      if (isNaN(baseDepth) || baseDepth >= maxDepth) {{
+        row.style.display = '';
+        visibleCount++;
+      }} else {{
+        row.style.display = 'none';
+      }}
+    }});
+
+    cards.forEach(card => {{
+      const baseDepth = parseFloat(card.getAttribute('data-base-depth'));
+      card.style.display = (isNaN(baseDepth) || baseDepth >= maxDepth) ? '' : 'none';
+    }});
+
+    const countEl = document.getElementById(countId);
+    if (countEl) {{
+      countEl.textContent = (visibleCount === rows.length) ? `${{rows.length}}` : `${{visibleCount}}/${{rows.length}}`;
+    }}
+
+    updateInsights(tableId, insightsId);
+  }}
+
   function filterBasing() {{
-    const maxDepth = parseFloat(document.getElementById('base-depth-filter').value) * -1;
-    const rows = document.querySelectorAll('#table-basing tbody tr');
-    const cards = document.querySelectorAll('#view-grid-basing .chart-card');
-    let visibleCount = 0;
-    
-    rows.forEach(row => {{
-      const pctFromHigh = parseFloat(row.getAttribute('data-pct-from-high'));
-      if (pctFromHigh >= maxDepth) {{
-        row.style.display = '';
-        visibleCount++;
-      }} else {{
-        row.style.display = 'none';
-      }}
-    }});
-
-    cards.forEach(card => {{
-      const pctFromHigh = parseFloat(card.getAttribute('data-pct-from-high'));
-      card.style.display = (pctFromHigh >= maxDepth) ? '' : 'none';
-    }});
-    
-    updateInsights('table-basing', 'basing-insights');
+    applyDepthFilter('base-depth-filter', 'table-basing', 'view-grid-basing', 'basing-count', 'basing-insights');
   }}
 
-  // ── 10 SMA Reclaim Filter & Insights ──
   function filterReclaim() {{
-    const maxDepth = parseFloat(document.getElementById('reclaim-depth-filter').value) * -1;
-    const rows = document.querySelectorAll('#table-reclaim10 tbody tr');
-    const cards = document.querySelectorAll('#view-grid-reclaim10 .chart-card');
-    let visibleCount = 0;
-    
-    rows.forEach(row => {{
-      const pctFromHigh = parseFloat(row.getAttribute('data-pct-from-high'));
-      if (pctFromHigh >= maxDepth) {{
-        row.style.display = '';
-        visibleCount++;
-      }} else {{
-        row.style.display = 'none';
-      }}
-    }});
-
-    cards.forEach(card => {{
-      const pctFromHigh = parseFloat(card.getAttribute('data-pct-from-high'));
-      card.style.display = (pctFromHigh >= maxDepth) ? '' : 'none';
-    }});
-    
-    updateInsights('table-reclaim10', 'reclaim-insights');
+    applyDepthFilter('reclaim-depth-filter', 'table-reclaim10', 'view-grid-reclaim10', 'reclaim-count', 'reclaim-insights');
   }}
 
-  // ── IPO 10 SMA Reclaim Filter & Insights ──
   function filterIPOReclaim() {{
-    const maxDepth = parseFloat(document.getElementById('ipo-reclaim-depth-filter').value) * -1;
-    const rows = document.querySelectorAll('#table-iporeclaim10 tbody tr');
-    const cards = document.querySelectorAll('#view-grid-iporeclaim10 .chart-card');
-    let visibleCount = 0;
-    
-    rows.forEach(row => {{
-      const pctFromHigh = parseFloat(row.getAttribute('data-pct-from-high'));
-      if (pctFromHigh >= maxDepth) {{
-        row.style.display = '';
-        visibleCount++;
-      }} else {{
-        row.style.display = 'none';
-      }}
-    }});
-
-    cards.forEach(card => {{
-      const pctFromHigh = parseFloat(card.getAttribute('data-pct-from-high'));
-      card.style.display = (pctFromHigh >= maxDepth) ? '' : 'none';
-    }});
-    
-    updateInsights('table-iporeclaim10', 'ipo-reclaim-insights');
+    applyDepthFilter('ipo-reclaim-depth-filter', 'table-iporeclaim10', 'view-grid-iporeclaim10', 'ipo-reclaim-count', 'ipo-reclaim-insights');
   }}
   
   function updateInsights(tableId, spanId) {{
