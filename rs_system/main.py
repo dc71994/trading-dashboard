@@ -174,7 +174,7 @@ def main():
     sector_history_file = os.path.join(config.HISTORY_DIR, 'sector_rs_history.csv')
     
     # 1. Prepare today's data for appending
-    today_history = industry_rs[['Industry', 'Rank', 'Median_RS']].copy()
+    today_history = industry_rs[['Industry', 'Rank', 'Median_RS', 'Pct_Above_10MA']].copy()
     today_history['Date'] = date_stamp
     
     today_sector_hist = sector_rs[['Sector_Index', 'Rank', 'Composite_RS']].copy()

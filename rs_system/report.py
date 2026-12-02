@@ -120,6 +120,37 @@ def get_copy_html(ticker_clean: str) -> str:
     </div>"""
 
 
+def _grid_toolbar_html(tab_key: str) -> str:
+    """Returns shared view switch, column switch, MA, Bars, and Depth Sort controls for a Chart Grid tab."""
+    return f"""
+          <div class="view-switch" style="margin-left:12px;">
+            <button class="view-switch-btn active" onclick="switchView('{tab_key}', 'table')" id="btn-view-{tab_key}-table">≡ Table</button>
+            <button class="view-switch-btn" onclick="switchView('{tab_key}', 'grid')" id="btn-view-{tab_key}-grid">⊞ Chart Grid</button>
+          </div>
+          <div class="view-switch col-switch" id="col-switch-{tab_key}" style="margin-left:8px; display:none;">
+            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-{tab_key}">2 View</button>
+            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-{tab_key}">3 View</button>
+          </div>
+          <select id="grid-ma-filter-{tab_key}" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
+            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
+            <option value="10-20-50">MAs: 10 + 20 + 50</option>
+            <option value="all">MAs: All (10, 20, 50, 200)</option>
+            <option value="none">MAs: None (Candles Only)</option>
+          </select>
+          <select id="grid-bars-filter-{tab_key}" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
+            <option value="120">Bars: 120 (~6M)</option>
+            <option value="60">Bars: 60 (~3M)</option>
+            <option value="180">Bars: 180 (~9M)</option>
+            <option value="250">Bars: 250 (1 Year)</option>
+          </select>
+          <select id="grid-sort-filter-{tab_key}" onchange="updateGlobalSort(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
+            <option value="default">Sort: Default (RS)</option>
+            <option value="depth-tight">Sort: Depth (Tightest)</option>
+            <option value="depth-deep">Sort: Depth (Deepest)</option>
+            <option value="high-close">Sort: % From High</option>
+          </select>"""
+
+
 def generate_dashboard(
     stock_rs: pd.DataFrame,
     industry_rs: pd.DataFrame,
@@ -152,10 +183,17 @@ def generate_dashboard(
         sector_history_df = sector_history_df.sort_values("Date")
         sector_history_json = sector_history_df.to_json(orient="records")
 
+    breadth_json = "[]"
+    if industry_rs is not None and not industry_rs.empty:
+        cols_b = [c for c in ['Rank', 'Industry', 'Median_RS', 'Pct_Above_10MA', 'Stock_Count'] if c in industry_rs.columns]
+        breadth_json = industry_rs.head(TOP_INDUSTRIES_COUNT)[cols_b].to_json(orient="records")
+
     # ── Stock Candle & MA Data for Grid View ──
-    # Extract up to 250 bars (full 1 year) for candidates across setups
+    # Extract up to 250 bars (full 1 year) for Top Stocks, Leaders, and Setup tabs
     candidate_tickers = set()
     for df_cand in [
+        stock_rs.head(TOP_STOCKS_DISPLAY) if stock_rs is not None else None,
+        leaders,
         basing_df, launch_pad_df, reclaimed_10_sma_df, ipo_reclaimed_10_sma_df,
         breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df
     ]:
@@ -222,6 +260,7 @@ def generate_dashboard(
     # ── Build industry leaderboard rows ──
     industry_rows = ""
     for _, row in industry_rs.head(TOP_INDUSTRIES_COUNT).iterrows():
+        pct_10ma = row.get('Pct_Above_10MA', 0)
         industry_rows += f"""
         <tr>
             <td class="rank-cell">{int(row.get('Rank', 0))}</td>
@@ -230,24 +269,29 @@ def generate_dashboard(
             <td style="color:{_rs_color(row.get('Median_RS', 0))}">{_format_num(row.get('Median_RS', 0), 0)}</td>
             <td>{_format_num(row.get('Pct_Above_70', 0), 0)}%</td>
             <td>{_format_num(row.get('Pct_Near_High', 0), 0)}%</td>
+            <td style="color:{_rs_color(pct_10ma)}">{_format_num(pct_10ma, 0)}%</td>
             <td>{int(row.get('Stock_Count', 0))}</td>
             <td>{get_copy_html(row.get('Top_Stock', '—').replace('.NS', ''))}</td>
             <td style="color:{_rs_color(row.get('Top_Stock_RS', 0))}">{_format_num(row.get('Top_Stock_RS', 0), 0)}</td>
         </tr>"""
 
-    # ── Build top stocks rows ──
+    # ── Build top stocks rows & cards ──
     stock_rows = ""
+    stock_cards = ""
     for i, (_, row) in enumerate(stock_rs.head(TOP_STOCKS_DISPLAY).iterrows()):
         ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
         price = row.get('Current_Price', 0)
+        rs_val = int(row.get('RS_Percentile', 0))
+        pct_high = row.get('Pct_From_High', 0)
+        max_dd = row.get('Max_Base_DD', 0)
         stock_rows += f"""
-        <tr>
+        <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-ticker="{ticker_clean}">
             <td class="rank-cell">{i + 1}</td>
             <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
             <td>₹{_format_num(price)}</td>
             <td>₹{_format_num(row.get('High_52W', 0))}</td>
-            <td style="color:{_rs_color(row.get('Pct_From_High', 0), True)}">{_format_num(row.get('Pct_From_High', 0))}%</td>
-            <td class="rs-cell" style="color:{_rs_color(row.get('RS_Percentile', 0))}">{int(row.get('RS_Percentile', 0))}</td>
+            <td style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+            <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
             <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
             <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
             <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
@@ -258,21 +302,37 @@ def generate_dashboard(
             <td>{_format_ma(price, row.get('SMA_200'))}</td>
             <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
         </tr>"""
+        stock_cards += f"""
+        <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-ticker="{ticker_clean}">
+            <div class="chart-card-header">
+                <div class="chart-card-title">
+                    {get_copy_html(ticker_clean)}
+                    <span class="chart-card-rs">RS {rs_val}</span>
+                </div>
+                <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+            </div>
+            <div class="chart-card-canvas" id="chart-stocks-{ticker_clean}"></div>
+        </div>"""
 
-    # ── Build leaders rows ──
+    # ── Build leaders rows & cards ──
     leader_rows = ""
+    leader_cards = ""
     for i, (_, row) in enumerate(leaders.iterrows()):
         ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
         price = row.get('Current_Price', 0)
+        rs_val = int(row.get('RS_Percentile', 0))
+        pct_high = row.get('Pct_From_High', 0)
+        max_dd = row.get('Max_Base_DD', 0)
+        ind_name = row.get('Industry', '—')
         leader_rows += f"""
-        <tr>
+        <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
             <td class="rank-cell">{i + 1}</td>
             <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
-            <td>{row.get('Industry', '—')}</td>
+            <td>{ind_name}</td>
             <td>{row.get('Sector', '—')}</td>
             <td>₹{_format_num(price)}</td>
-            <td style="color:{_rs_color(row.get('Pct_From_High', 0), True)}">{_format_num(row.get('Pct_From_High', 0))}%</td>
-            <td class="rs-cell" style="color:{_rs_color(row.get('RS_Percentile', 0))}">{int(row.get('RS_Percentile', 0))}</td>
+            <td style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+            <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
             <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
             <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
             <td>{int(row.get('Industry_Rank', 0))}</td>
@@ -283,6 +343,17 @@ def generate_dashboard(
             <td>{_format_ma(price, row.get('SMA_200'))}</td>
             <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
         </tr>"""
+        leader_cards += f"""
+        <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card-header">
+                <div class="chart-card-title">
+                    {get_copy_html(ticker_clean)}
+                    <span class="chart-card-rs">RS {rs_val}</span>
+                </div>
+                <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+            </div>
+            <div class="chart-card-canvas" id="chart-leaders-{ticker_clean}"></div>
+        </div>"""
 
     # ── Build basing rows & cards ──
     basing_rows = ""
@@ -312,7 +383,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             basing_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -334,6 +405,7 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             launch_pad_rows += f"""
             <tr data-industry="{ind_name}" data-ticker="{ticker_clean}">
@@ -349,13 +421,13 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             launch_pad_cards += f"""
-            <div class="chart-card" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
                         <span class="chart-card-rs">RS {rs_val}</span>
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)}</div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-launchpad-{ticker_clean}"></div>
             </div>"""
@@ -389,7 +461,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             reclaimed_10_sma_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -430,7 +502,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             ipo_reclaimed_10_sma_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -452,6 +524,7 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             gap_pct = row.get('Gap_Pct', 0)
             gap_rvol = row.get('Gap_RVOL', 0)
@@ -472,7 +545,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             breakaway_gaps_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -494,6 +567,7 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             gap_pct = row.get('Gap_Pct', 0)
             gap_rvol = row.get('Gap_RVOL', 0)
@@ -513,7 +587,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             gap_and_hold_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -535,6 +609,7 @@ def generate_dashboard(
             price = row.get('Current_Price', 0)
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
+            max_dd = row.get('Max_Base_DD', 0)
             ind_name = row.get('Industry', 'Unknown')
             gap_pct = row.get('Gap_Pct', 0)
             gap_rvol = row.get('Gap_RVOL', 0)
@@ -556,7 +631,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             ipo_gaps_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -599,7 +674,7 @@ def generate_dashboard(
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
             first_consol_cards += f"""
-            <div class="chart-card" data-pct-from-high="{pct_high:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{c_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
                     <div class="chart-card-title">
                         {get_copy_html(ticker_clean)}
@@ -976,17 +1051,33 @@ def generate_dashboard(
             <option value="10">Top 10</option>
             <option value="20">Top 20</option>
           </select>
+          <select id="industry-metric-filter" onchange="rebuildIndustryChart()" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 12px; border-radius:4px; font-family:var(--mono); font-size:12px; cursor:pointer;">
+            <option value="rs">Metric: Median RS</option>
+            <option value="10ma">Metric: % Above 10 MA</option>
+          </select>
         </div>
       </div>
       <div class="chart-container" style="height:480px;">
         <canvas id="industryChart"></canvas>
       </div>
     </div>
-    
+
     <div class="section" style="margin-top: 24px;">
       <div class="section-header">
         <div class="section-header-left">
           <span class="section-num">01</span>
+          <span class="section-title">Industry Breadth — % of Stocks Above 10 MA</span>
+        </div>
+      </div>
+      <div class="chart-container" style="height:480px;">
+        <canvas id="industryBreadthChart"></canvas>
+      </div>
+    </div>
+    
+    <div class="section" style="margin-top: 24px;">
+      <div class="section-header">
+        <div class="section-header-left">
+          <span class="section-num">02</span>
           <span class="section-title">Sector Index RS Rotation (vs Nifty 50)</span>
         </div>
       </div>
@@ -1038,6 +1129,7 @@ def generate_dashboard(
               <th>Median RS</th>
               <th>% RS≥70</th>
               <th>% Near High</th>
+              <th>% > 10 MA</th>
               <th>Stocks</th>
               <th>Top Stock</th>
               <th>Top RS</th>
@@ -1056,13 +1148,14 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num">03</span>
           <span class="section-title">Top {TOP_STOCKS_DISPLAY} Stocks by RS Percentile</span>
+          {_grid_toolbar_html('stocks')}
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-stocks')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
           Copy
         </button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="view-table-stocks">
         <table id="table-stocks">
           <thead>
             <tr>
@@ -1086,6 +1179,9 @@ def generate_dashboard(
           <tbody>{stock_rows}</tbody>
         </table>
       </div>
+      <div class="chart-grid" id="view-grid-stocks" style="display:none;">
+        {stock_cards}
+      </div>
     </div>
   </div>
 
@@ -1096,13 +1192,14 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num">04</span>
           <span class="section-title">Leaders in Top {TOP_INDUSTRIES_COUNT} Industries (RS ≥ 80)</span>
+          {_grid_toolbar_html('leaders')}
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-leaders')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
           Copy
         </button>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="view-table-leaders">
         <table id="table-leaders">
           <thead>
             <tr>
@@ -1127,6 +1224,9 @@ def generate_dashboard(
           <tbody>{leader_rows}</tbody>
         </table>
       </div>
+      <div class="chart-grid" id="view-grid-leaders" style="display:none;">
+        {leader_cards}
+      </div>
     </div>
   </div>
 
@@ -1145,26 +1245,7 @@ def generate_dashboard(
             <option value="15">Max 15% Depth</option>
             <option value="10">Max 10% Depth</option>
           </select>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('basing', 'table')" id="btn-view-basing-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('basing', 'grid')" id="btn-view-basing-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-basing" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-basing">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-basing">3 View</button>
-          </div>
-          <select id="grid-ma-filter-basing" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-basing" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('basing')}
           <span id="basing-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-basing')">
@@ -1205,26 +1286,7 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num">06</span>
           <span class="section-title">Launch Pad Setups ({launch_pad_count})</span>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('launchpad', 'table')" id="btn-view-launchpad-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('launchpad', 'grid')" id="btn-view-launchpad-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-launchpad" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-launchpad">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-launchpad">3 View</button>
-          </div>
-          <select id="grid-ma-filter-launchpad" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-launchpad" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('launchpad')}
           <span id="launchpad-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-launchpad')">
@@ -1272,26 +1334,7 @@ def generate_dashboard(
             <option value="15">Max 15% Depth</option>
             <option value="10">Max 10% Depth</option>
           </select>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('reclaim10', 'table')" id="btn-view-reclaim10-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('reclaim10', 'grid')" id="btn-view-reclaim10-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-reclaim10" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-reclaim10">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-reclaim10">3 View</button>
-          </div>
-          <select id="grid-ma-filter-reclaim10" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-reclaim10" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('reclaim10')}
           <span id="reclaim-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-reclaim10')">
@@ -1341,26 +1384,7 @@ def generate_dashboard(
             <option value="15">Max 15% Depth</option>
             <option value="10">Max 10% Depth</option>
           </select>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('iporeclaim10', 'table')" id="btn-view-iporeclaim10-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('iporeclaim10', 'grid')" id="btn-view-iporeclaim10-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-iporeclaim10" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-iporeclaim10">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-iporeclaim10">3 View</button>
-          </div>
-          <select id="grid-ma-filter-iporeclaim10" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-iporeclaim10" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('iporeclaim10')}
           <span id="ipo-reclaim-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-iporeclaim10')">
@@ -1402,26 +1426,7 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">09</span>
           <span class="section-title">Breakaway / High-Volume Gap-Ups ({breakaway_gaps_count})</span>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('breakaway', 'table')" id="btn-view-breakaway-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('breakaway', 'grid')" id="btn-view-breakaway-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-breakaway" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-breakaway">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-breakaway">3 View</button>
-          </div>
-          <select id="grid-ma-filter-breakaway" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-breakaway" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('breakaway')}
           <span id="breakaway-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-breakaway')">
@@ -1462,26 +1467,7 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">10</span>
           <span class="section-title">Gap & Hold / Consolidation ({gap_and_hold_count})</span>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('gaphold', 'table')" id="btn-view-gaphold-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('gaphold', 'grid')" id="btn-view-gaphold-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-gaphold" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-gaphold">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-gaphold">3 View</button>
-          </div>
-          <select id="grid-ma-filter-gaphold" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-gaphold" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('gaphold')}
           <span id="gaphold-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-gaphold')">
@@ -1522,26 +1508,7 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">11</span>
           <span class="section-title">IPO Power Gaps ({ipo_gaps_count})</span>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('ipogap', 'table')" id="btn-view-ipogap-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('ipogap', 'grid')" id="btn-view-ipogap-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-ipogap" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-ipogap">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-ipogap">3 View</button>
-          </div>
-          <select id="grid-ma-filter-ipogap" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-ipogap" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('ipogap')}
           <span id="ipogap-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-ipogap')">
@@ -1582,26 +1549,7 @@ def generate_dashboard(
         <div class="section-header-left">
           <span class="section-num" style="color:#00e5ff; background:rgba(0,229,255,0.12);">05</span>
           <span class="section-title">Big Base & 1st Consolidation ({first_consol_count})</span>
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('firstconsol', 'table')" id="btn-view-firstconsol-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('firstconsol', 'grid')" id="btn-view-firstconsol-grid">⊞ Chart Grid</button>
-          </div>
-          <div class="view-switch col-switch" id="col-switch-firstconsol" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-firstconsol">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-firstconsol">3 View</button>
-          </div>
-          <select id="grid-ma-filter-firstconsol" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-firstconsol" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
+          {_grid_toolbar_html('firstconsol')}
           <span id="firstconsol-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
         </div>
         <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-firstconsol')">
@@ -1851,6 +1799,7 @@ def generate_dashboard(
   // ── Chart.js Logic ──
   const historyData = {history_json};
   const sectorHistoryData = {sector_history_json};
+  const industryBreadthData = {breadth_json};
   
   const chartColors = [
       '#00e676', '#ff4081', '#29b6f6', '#ffee58', '#ab47bc',
@@ -1955,54 +1904,124 @@ def generate_dashboard(
       }};
   }}
   
-  // ── Industry Chart (with Top 10/20 toggle) ──
+  // ── Industry Chart (with Top 10/20 + Metric toggle) & % Above 10 MA Breadth Chart ──
   let industryChartInstance = null;
+  let industryBreadthChartInstance = null;
   
   function rebuildIndustryChart() {{
       const count = parseInt(document.getElementById('industry-count-filter').value) || 10;
+      const metric = (document.getElementById('industry-metric-filter')?.value) || 'rs';
       
-      if (historyData.length === 0) return;
-      
-      const dates = [...new Set(historyData.map(d => d.Date))].sort();
-      const latestDate = dates[dates.length - 1];
-      
-      const latestRanks = historyData.filter(d => d.Date === latestDate)
-                                     .sort((a, b) => a.Rank - b.Rank)
-                                     .map(d => d.Industry);
-                                     
-      const topN = latestRanks.slice(0, count);
-      
-      const datasets = topN.map((ind, i) => {{
-          const indData = dates.map(date => {{
-              const row = historyData.find(d => d.Date === date && d.Industry === ind);
-              return row ? row.Median_RS : null;
+      if (historyData.length > 0) {{
+          const dates = [...new Set(historyData.map(d => d.Date))].sort();
+          const latestDate = dates[dates.length - 1];
+          
+          const latestRanks = historyData.filter(d => d.Date === latestDate)
+                                         .sort((a, b) => a.Rank - b.Rank)
+                                         .map(d => d.Industry);
+                                         
+          const topN = latestRanks.slice(0, count);
+          
+          const datasets = topN.map((ind, i) => {{
+              const indData = dates.map(date => {{
+                  const row = historyData.find(d => d.Date === date && d.Industry === ind);
+                  if (!row) return null;
+                  return metric === '10ma'
+                      ? (row.Pct_Above_10MA !== undefined && row.Pct_Above_10MA !== null ? row.Pct_Above_10MA : null)
+                      : row.Median_RS;
+              }});
+              
+              return {{
+                  label: shortName(ind),
+                  data: indData,
+                  borderColor: chartColors[i % chartColors.length],
+                  backgroundColor: 'transparent',
+                  borderWidth: 2,
+                  pointRadius: 3,
+                  pointHoverRadius: 5,
+                  tension: 0.2
+              }};
           }});
           
-          return {{
-              label: shortName(ind),
-              data: indData,
-              borderColor: chartColors[i % chartColors.length],
-              backgroundColor: 'transparent',
-              borderWidth: 2,
-              pointRadius: 2,
-              pointHoverRadius: 5,
-              tension: 0.2
-          }};
-      }});
-      
-      // Destroy old chart if exists
-      if (industryChartInstance) {{
-          industryChartInstance.destroy();
+          if (industryChartInstance) {{
+              industryChartInstance.destroy();
+          }}
+          
+          const yAxisLabel = metric === '10ma' ? '% Stocks Above 10 MA' : 'Median RS Percentile';
+          industryChartInstance = new Chart(document.getElementById('industryChart'), {{
+              type: 'line',
+              data: {{
+                  labels: dates,
+                  datasets: datasets
+              }},
+              options: getChartOptions(yAxisLabel)
+          }});
       }}
-      
-      industryChartInstance = new Chart(document.getElementById('industryChart'), {{
-          type: 'line',
-          data: {{
-              labels: dates,
-              datasets: datasets
-          }},
-          options: getChartOptions('Median RS Percentile')
-      }});
+
+      // Build Industry Breadth (% Stocks Above 10 MA) horizontal bar chart
+      const breadthCanvas = document.getElementById('industryBreadthChart');
+      if (breadthCanvas && industryBreadthData && industryBreadthData.length > 0) {{
+          const slice = industryBreadthData.slice(0, count);
+          const labels = slice.map(d => shortName(d.Industry) + ` (${{d.Stock_Count || 0}})`);
+          const vals = slice.map(d => (d.Pct_Above_10MA !== undefined && d.Pct_Above_10MA !== null) ? Number(d.Pct_Above_10MA.toFixed(1)) : 0);
+          const bgColors = vals.map(v => v >= 70 ? 'rgba(0, 230, 118, 0.75)' : (v >= 40 ? 'rgba(255, 238, 88, 0.75)' : 'rgba(239, 83, 80, 0.75)'));
+
+          if (industryBreadthChartInstance) {{
+              industryBreadthChartInstance.destroy();
+          }}
+
+          industryBreadthChartInstance = new Chart(breadthCanvas, {{
+              type: 'bar',
+              data: {{
+                  labels: labels,
+                  datasets: [{{
+                      label: '% Stocks > 10 MA',
+                      data: vals,
+                      backgroundColor: bgColors,
+                      borderColor: bgColors.map(c => c.replace('0.75', '1')),
+                      borderWidth: 1,
+                      borderRadius: 3
+                  }}]
+              }},
+              options: {{
+                  indexAxis: 'y',
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {{
+                      legend: {{ display: false }},
+                      tooltip: {{
+                          backgroundColor: '#1a1a26',
+                          titleColor: '#e8e8ed',
+                          bodyColor: '#8b9bb4',
+                          borderColor: 'rgba(255,255,255,0.1)',
+                          borderWidth: 1,
+                          callbacks: {{
+                              label: (ctx) => `% Above 10 MA: ${{ctx.parsed.x.toFixed(1)}}%`
+                          }}
+                      }}
+                  }},
+                  scales: {{
+                      x: {{
+                          min: 0,
+                          max: 100,
+                          grid: {{ color: 'rgba(255,255,255,0.04)' }},
+                          ticks: {{
+                              color: '#6b6b7b',
+                              font: {{ family: "'JetBrains Mono', monospace", size: 10 }},
+                              callback: (v) => v + '%'
+                          }}
+                      }},
+                      y: {{
+                          grid: {{ display: false }},
+                          ticks: {{
+                              color: '#e8e8ed',
+                              font: {{ family: "'JetBrains Mono', monospace", size: 11 }}
+                          }}
+                      }}
+                  }}
+              }}
+          }});
+      }}
   }}
   
   // Build industry chart on load
@@ -2050,9 +2069,11 @@ def generate_dashboard(
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
   const chartsCreated = {{}};
+  const allGridTabs = ['stocks', 'leaders', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;
+  let currentSortMode = 'default';
 
   function switchView(tabKey, mode) {{
     const tblWrap = document.getElementById(`view-table-${{tabKey}}`);
@@ -2067,6 +2088,7 @@ def generate_dashboard(
       btnTable.classList.remove('active');
       btnGrid.classList.add('active');
       if (colSwitch) colSwitch.style.display = 'inline-flex';
+      applySortToGrid(tabKey, currentSortMode);
       renderGridCharts(tabKey);
       setTimeout(() => resizeTabCharts(tabKey), 20);
     }} else {{
@@ -2078,9 +2100,47 @@ def generate_dashboard(
     }}
   }}
 
+  function applySortToGrid(tabKey, mode) {{
+    const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
+    if (!gridWrap) return;
+    const cards = Array.from(gridWrap.querySelectorAll('.chart-card'));
+    cards.sort((a, b) => {{
+      if (mode === 'default') {{
+        return (parseInt(a.getAttribute('data-orig-idx'), 10) || 0) - (parseInt(b.getAttribute('data-orig-idx'), 10) || 0);
+      }} else if (mode === 'depth-tight') {{
+        // Max_Base_DD closer to 0 (e.g., -5 > -25) comes first
+        const da = parseFloat(a.getAttribute('data-base-depth'));
+        const db = parseFloat(b.getAttribute('data-base-depth'));
+        return (isNaN(db) ? -999 : db) - (isNaN(da) ? -999 : da);
+      }} else if (mode === 'depth-deep') {{
+        // Deepest first (e.g., -35 < -5)
+        const da = parseFloat(a.getAttribute('data-base-depth'));
+        const db = parseFloat(b.getAttribute('data-base-depth'));
+        return (isNaN(da) ? 999 : da) - (isNaN(db) ? 999 : db);
+      }} else if (mode === 'high-close') {{
+        const ha = parseFloat(a.getAttribute('data-pct-from-high'));
+        const hb = parseFloat(b.getAttribute('data-pct-from-high'));
+        return (isNaN(hb) ? -999 : hb) - (isNaN(ha) ? -999 : ha);
+      }}
+      return 0;
+    }});
+    cards.forEach((card, idx) => {{
+      card.style.order = idx;
+    }});
+  }}
+
+  function updateGlobalSort(val) {{
+    currentSortMode = val;
+    allGridTabs.forEach(k => {{
+      const sel = document.getElementById(`grid-sort-filter-${{k}}`);
+      if (sel) sel.value = val;
+      applySortToGrid(k, val);
+    }});
+  }}
+
   function updateGlobalCols(cols) {{
     currentGridCols = cols;
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
+    allGridTabs.forEach(k => {{
       const grid = document.getElementById(`view-grid-${{k}}`);
       if (grid) {{
         if (cols === 2) {{
@@ -2137,7 +2197,7 @@ def generate_dashboard(
   function updateGlobalMA(val) {{
     currentMAMode = val;
     // sync all MA dropdowns across tabs
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
+    allGridTabs.forEach(k => {{
       const sel = document.getElementById(`grid-ma-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
@@ -2157,7 +2217,7 @@ def generate_dashboard(
     const count = parseInt(val, 10);
     currentBarsCount = count;
     // sync all bars dropdowns across tabs
-    ['basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap', 'firstconsol'].forEach(k => {{
+    allGridTabs.forEach(k => {{
       const sel = document.getElementById(`grid-bars-filter-${{k}}`);
       if (sel) sel.value = val;
     }});

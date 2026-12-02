@@ -333,7 +333,7 @@ def calculate_industry_rs(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.
     if stock_rs.empty or universe.empty:
         return pd.DataFrame(columns=[
             'Rank', 'Industry', 'Sector', 'Median_RS', 'Mean_RS', 'Pct_Above_70', 'Pct_Near_High',
-            'Stock_Count', 'Top_Stock', 'Top_Stock_RS', 'Industry_Rank_Score'
+            'Pct_Above_10MA', 'Stock_Count', 'Top_Stock', 'Top_Stock_RS', 'Industry_Rank_Score'
         ])
         
     merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
@@ -349,6 +349,8 @@ def calculate_industry_rs(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.
         mean_rs = group['RS_Percentile'].mean()
         pct_above_70 = (group['RS_Percentile'] >= 70).mean() * 100
         pct_near_high = (group['Pct_From_High'] >= -10).mean() * 100
+        valid_10 = group['SMA_10'].notna() if 'SMA_10' in group.columns else pd.Series(False, index=group.index)
+        pct_above_10ma = (group.loc[valid_10, 'Current_Price'] > group.loc[valid_10, 'SMA_10']).mean() * 100 if valid_10.any() else 0.0
         
         sector_mode = group['Sector'].mode()
         sector = sector_mode.iloc[0] if not sector_mode.empty else group['Sector'].iloc[0]
@@ -366,6 +368,7 @@ def calculate_industry_rs(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.
             'Mean_RS': mean_rs,
             'Pct_Above_70': pct_above_70,
             'Pct_Near_High': pct_near_high,
+            'Pct_Above_10MA': pct_above_10ma,
             'Stock_Count': stock_count,
             'Top_Stock': top_stock,
             'Top_Stock_RS': top_stock_rs,
@@ -377,7 +380,7 @@ def calculate_industry_rs(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.
     if ind_df.empty:
         return pd.DataFrame(columns=[
             'Rank', 'Industry', 'Sector', 'Median_RS', 'Mean_RS', 'Pct_Above_70', 'Pct_Near_High',
-            'Stock_Count', 'Top_Stock', 'Top_Stock_RS', 'Industry_Rank_Score'
+            'Pct_Above_10MA', 'Stock_Count', 'Top_Stock', 'Top_Stock_RS', 'Industry_Rank_Score'
         ])
         
     ind_df = ind_df.sort_values(by='Industry_Rank_Score', ascending=False).reset_index(drop=True)
