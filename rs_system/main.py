@@ -32,6 +32,7 @@ from .rs_engine import (
     find_gap_and_hold_stocks,
     find_ipo_gap_stocks,
     find_first_consolidation_stocks,
+    backfill_industry_10ma_history,
 )
 from .report import (
     export_all_stocks,
@@ -191,6 +192,7 @@ def main():
         full_hist = pd.concat([old_hist, today_history], ignore_index=True)
     else:
         full_hist = today_history
+    full_hist = backfill_industry_10ma_history(full_hist, prices, universe)
     full_hist.to_csv(history_file, index=False)
     
     # Sector History

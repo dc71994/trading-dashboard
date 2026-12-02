@@ -1066,7 +1066,11 @@ def generate_dashboard(
       <div class="section-header">
         <div class="section-header-left">
           <span class="section-num">01</span>
-          <span class="section-title">Industry Breadth — % of Stocks Above 10 MA</span>
+          <span class="section-title">Industry Breadth — % of Stocks Above 10 MA (Over Time)</span>
+          <select id="industry-breadth-count-filter" onchange="rebuildIndustryChart()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 12px; border-radius:4px; font-family:var(--mono); font-size:12px; cursor:pointer;">
+            <option value="10">Top 10</option>
+            <option value="20">Top 20</option>
+          </select>
         </div>
       </div>
       <div class="chart-container" style="height:480px;">
@@ -1958,68 +1962,60 @@ def generate_dashboard(
           }});
       }}
 
-      // Build Industry Breadth (% Stocks Above 10 MA) horizontal bar chart
+      // Build Industry Breadth (% Stocks Above 10 MA) Line Chart over time
       const breadthCanvas = document.getElementById('industryBreadthChart');
-      if (breadthCanvas && industryBreadthData && industryBreadthData.length > 0) {{
-          const slice = industryBreadthData.slice(0, count);
-          const labels = slice.map(d => shortName(d.Industry) + ` (${{d.Stock_Count || 0}})`);
-          const vals = slice.map(d => (d.Pct_Above_10MA !== undefined && d.Pct_Above_10MA !== null) ? Number(d.Pct_Above_10MA.toFixed(1)) : 0);
-          const bgColors = vals.map(v => v >= 70 ? 'rgba(0, 230, 118, 0.75)' : (v >= 40 ? 'rgba(255, 238, 88, 0.75)' : 'rgba(239, 83, 80, 0.75)'));
+      const breadthCount = parseInt(document.getElementById('industry-breadth-count-filter')?.value) || count;
+      if (breadthCanvas && historyData.length > 0) {{
+          const dates = [...new Set(historyData.map(d => d.Date))].sort();
+          const latestDate = dates[dates.length - 1];
+          const latestRanks = historyData.filter(d => d.Date === latestDate)
+                                         .sort((a, b) => a.Rank - b.Rank)
+                                         .map(d => d.Industry);
+          const topBreadthN = latestRanks.slice(0, breadthCount);
+
+          const breadthDatasets = topBreadthN.map((ind, i) => {{
+              const indSeries = dates.map(date => {{
+                  const row = historyData.find(d => d.Date === date && d.Industry === ind);
+                  return (row && row.Pct_Above_10MA !== undefined && row.Pct_Above_10MA !== null)
+                      ? Number(row.Pct_Above_10MA.toFixed(1))
+                      : null;
+              }});
+              return {{
+                  label: shortName(ind),
+                  data: indSeries,
+                  borderColor: chartColors[i % chartColors.length],
+                  backgroundColor: 'transparent',
+                  borderWidth: 2,
+                  pointRadius: 2,
+                  pointHoverRadius: 5,
+                  spanGaps: true,
+                  tension: 0.2
+              }};
+          }});
 
           if (industryBreadthChartInstance) {{
               industryBreadthChartInstance.destroy();
           }}
 
+          const breadthOpts = getChartOptions('% Stocks > 10 MA');
+          breadthOpts.scales.y.min = 0;
+          breadthOpts.scales.y.max = 100;
+          breadthOpts.scales.y.ticks = {{
+              color: '#6b6b7b',
+              font: {{ family: "'JetBrains Mono', monospace", size: 10 }},
+              callback: (v) => v + '%'
+          }};
+          breadthOpts.plugins.tooltip.callbacks.label = (ctx) => {{
+              return ctx.dataset.label + ': ' + (ctx.parsed.y !== null ? ctx.parsed.y.toFixed(1) + '%' : '—');
+          }};
+
           industryBreadthChartInstance = new Chart(breadthCanvas, {{
-              type: 'bar',
+              type: 'line',
               data: {{
-                  labels: labels,
-                  datasets: [{{
-                      label: '% Stocks > 10 MA',
-                      data: vals,
-                      backgroundColor: bgColors,
-                      borderColor: bgColors.map(c => c.replace('0.75', '1')),
-                      borderWidth: 1,
-                      borderRadius: 3
-                  }}]
+                  labels: dates,
+                  datasets: breadthDatasets
               }},
-              options: {{
-                  indexAxis: 'y',
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: {{
-                      legend: {{ display: false }},
-                      tooltip: {{
-                          backgroundColor: '#1a1a26',
-                          titleColor: '#e8e8ed',
-                          bodyColor: '#8b9bb4',
-                          borderColor: 'rgba(255,255,255,0.1)',
-                          borderWidth: 1,
-                          callbacks: {{
-                              label: (ctx) => `% Above 10 MA: ${{ctx.parsed.x.toFixed(1)}}%`
-                          }}
-                      }}
-                  }},
-                  scales: {{
-                      x: {{
-                          min: 0,
-                          max: 100,
-                          grid: {{ color: 'rgba(255,255,255,0.04)' }},
-                          ticks: {{
-                              color: '#6b6b7b',
-                              font: {{ family: "'JetBrains Mono', monospace", size: 10 }},
-                              callback: (v) => v + '%'
-                          }}
-                      }},
-                      y: {{
-                          grid: {{ display: false }},
-                          ticks: {{
-                              color: '#e8e8ed',
-                              font: {{ family: "'JetBrains Mono', monospace", size: 11 }}
-                          }}
-                      }}
-                  }}
-              }}
+              options: breadthOpts
           }});
       }}
   }}

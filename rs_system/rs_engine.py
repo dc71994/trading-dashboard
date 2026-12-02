@@ -796,3 +796,52 @@ def find_first_consolidation_stocks(stock_rs: pd.DataFrame, universe: pd.DataFra
     filtered = df[trend_200 & trend_50 & rs_cond & pullback_cond].copy()
     filtered = filtered.sort_values(by=['RS_Percentile', 'First_Consol_Days'], ascending=[False, True]).reset_index(drop=True)
     return filtered
+
+
+def backfill_industry_10ma_history(history_df: pd.DataFrame, prices: dict, universe: pd.DataFrame) -> pd.DataFrame:
+    """Fills missing historical Pct_Above_10MA values in industry_rs_history using 1y price histories."""
+    if history_df.empty or not prices or universe.empty:
+        return history_df
+
+    df = history_df.copy()
+    if 'Pct_Above_10MA' not in df.columns:
+        df['Pct_Above_10MA'] = np.nan
+
+    missing_dates = df.loc[df['Pct_Above_10MA'].isna(), 'Date'].unique()
+    if len(missing_dates) == 0:
+        return df
+
+    ticker_to_ind = dict(zip(universe['Ticker'], universe['Industry']))
+    ind_series_map = {}
+    for t, p_df in prices.items():
+        ind = ticker_to_ind.get(t)
+        if not ind or p_df is None or p_df.empty or 'Close' not in p_df.columns:
+            continue
+        c = p_df['Close'].dropna()
+        if len(c) < 10:
+            continue
+        sma10 = c.rolling(window=10).mean()
+        valid = sma10.notna()
+        if valid.any():
+            s_above = (c[valid] > sma10[valid])
+            if hasattr(s_above.index, 'tz') and s_above.index.tz is not None:
+                s_above.index = s_above.index.tz_localize(None)
+            ind_series_map.setdefault(ind, []).append(s_above)
+
+    for d_str in missing_dates:
+        ts = pd.Timestamp(d_str) + pd.Timedelta(hours=23, minutes=59)
+        mask_date = (df['Date'] == d_str) & df['Pct_Above_10MA'].isna()
+        for ind in df.loc[mask_date, 'Industry'].unique():
+            series_list = ind_series_map.get(ind, [])
+            if not series_list:
+                continue
+            above_flags = []
+            for s in series_list:
+                sub = s[s.index <= ts]
+                if not sub.empty:
+                    above_flags.append(bool(sub.iloc[-1]))
+            if above_flags:
+                pct = (sum(above_flags) / len(above_flags)) * 100.0
+                df.loc[mask_date & (df['Industry'] == ind), 'Pct_Above_10MA'] = pct
+
+    return df
