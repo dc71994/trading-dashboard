@@ -1,0 +1,21 @@
+Rank,Industry,Sector,Median_RS,Mean_RS,Pct_Above_70,Pct_Near_High,Stock_Count,Top_Stock,Top_Stock_RS,Industry_Rank_Score
+1,Electronic Components,Electronic Technology,0.0,21.0,25.0,25.0,4,AIMTRON.NS,84,12.5
+2,Financial Conglomerates,Finance,0.0,3.75,0.0,12.5,8,INDIGRID.NS,30,2.5
+3,Wholesale Distributors,Distribution Services,0.0,6.6,6.666666666666667,0.0,15,PRIZOR.NS,99,2.0
+4,Packaged Software,Technology Services,0.0,2.5277777777777777,2.7777777777777777,2.7777777777777777,36,KODYTECH.NS,91,1.3888888888888888
+5,Electrical Products,Producer Manufacturing,0.0,1.6851851851851851,1.8518518518518516,1.8518518518518516,54,DPEL.NS,76,0.9259259259259258
+6,Medical/Nursing Services,Health Services,0.0,0.0,0.0,0.0,10,LAXMIDENTL.NS,0,0.0
+7,Multi-Line Insurance,Finance,0.0,0.0,0.0,0.0,4,RELIGARE.NS,0,0.0
+8,Movies/Entertainment,Consumer Services,0.0,0.0,0.0,0.0,9,PFOCUS.NS,0,0.0
+9,Motor Vehicles,Consumer Durables,0.0,0.0,0.0,0.0,14,OLECTRA.NS,0,0.0
+10,Miscellaneous Manufacturing,Producer Manufacturing,0.0,0.0,0.0,0.0,9,RHIM.NS,0,0.0
+11,Miscellaneous Commercial Services,Commercial Services,0.0,0.0,0.0,0.0,32,ONEPOINT.NS,0,0.0
+12,Metal Fabrication,Producer Manufacturing,0.0,0.0,0.0,0.0,27,OMNI.NS,0,0.0
+13,Medical Specialties,Health Technology,0.0,0.0,0.0,0.0,7,POLYMED.NS,0,0.0
+14,Oil Refining/Marketing,Energy Minerals,0.0,0.0,0.0,0.0,6,RELIANCE.NS,0,0.0
+15,Marine Shipping,Transportation,0.0,0.0,0.0,0.0,3,DREDGECORP.NS,0,0.0
+16,Major Telecommunications,Communications,0.0,0.0,0.0,0.0,5,RAILTEL.NS,0,0.0
+17,Major Banks,Finance,0.0,0.0,0.0,0.0,18,PNB.NS,0,0.0
+18,Life/Health Insurance,Finance,0.0,0.0,0.0,0.0,9,NIVABUPA.NS,0,0.0
+19,Investment Managers,Finance,0.0,0.0,0.0,0.0,15,360ONE.NS,0,0.0
+20,Investment Banks/Brokers,Finance,0.0,0.0,0.0,0.0,24,PNBGILTS.NS,0,0.0

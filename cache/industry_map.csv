@@ -785,7 +785,6 @@ DPABHUSHAN.NS,Retail Trade,Specialty Stores
 DPEL.NS,Producer Manufacturing,Electrical Products
 DPSCLTD.NS,Utilities,Electric Utilities
 DPWIRES.NS,Producer Manufacturing,Metal Fabrication
-DRAGARWQ.NS,Health Services,Medical/Nursing Services
 DRCSYSTEMS.NS,Technology Services,Packaged Software
 DREAMFOLKS.NS,Transportation,Other Transportation
 DREDGECORP.NS,Transportation,Marine Shipping
@@ -1348,6 +1347,7 @@ IPL.NS,Process Industries,Chemicals: Agricultural
 IPRINGLTD.NS,Producer Manufacturing,Industrial Conglomerates
 IPSL.NS,Commercial Services,Personnel Services
 IRB.NS,Industrial Services,Engineering & Construction
+IRBIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 IRCON.NS,Industrial Services,Engineering & Construction
 IRCTC.NS,Consumer Services,Other Consumer Services
 IREDA.NS,Finance,Finance/Rental/Leasing
@@ -2140,6 +2140,7 @@ PIRAMALFIN.NS,Finance,Finance/Rental/Leasing
 PITTIENG.NS,Producer Manufacturing,Industrial Machinery
 PIXTRANS.NS,Producer Manufacturing,Miscellaneous Manufacturing
 PKTEA.NS,Process Industries,Agricultural Commodities/Milling
+PLADAINFO.NS,Commercial Services,Miscellaneous Commercial Services
 PLASTIBLEN.NS,Process Industries,Chemicals: Major Diversified
 PLATIND.NS,Process Industries,Chemicals: Major Diversified
 PLAZACABLE.NS,Producer Manufacturing,Electrical Products
@@ -3144,7 +3145,6 @@ VPRPL.NS,Industrial Services,Engineering & Construction
 VR.NS,Finance,Real Estate Development
 VRAJ.NS,Non-Energy Minerals,Steel
 VRLLOG.NS,Transportation,Trucking
-VSCL.NS,Process Industries,Chemicals: Specialty
 VSSL.NS,Non-Energy Minerals,Steel
 VSTIND.NS,Consumer Non-Durables,Tobacco
 VSTL.NS,Non-Energy Minerals,Steel
