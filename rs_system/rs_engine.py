@@ -35,6 +35,10 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
         if df is None or df.empty or 'Close' not in df.columns or 'High' not in df.columns or 'Volume' not in df.columns:
             continue
             
+        df = df.dropna(subset=['Close', 'High', 'Low']).copy()
+        if len(df) < 10:
+            continue
+
         current_price = df['Close'].iloc[-1]
         high_52w = df['High'].max()
         low_52w = df['Low'].min()

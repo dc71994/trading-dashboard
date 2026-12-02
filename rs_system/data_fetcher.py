@@ -96,15 +96,19 @@ def fetch_prices(tickers: list, period: str = '1y', batch_size: int = 80) -> dic
             if isinstance(df.columns, pd.MultiIndex):
                 # Flatten the MultiIndex returned by newer yfinance versions
                 df.columns = [col[0] for col in df.columns]
+            if 'Close' in df.columns:
+                df = df.dropna(subset=['Close']).copy()
             if len(df) >= min_bars:
                 result[ticker] = df
                 loaded_count += 1
         else:
             for ticker in batch_tickers:
                 if ticker in data:
-                    df = data[ticker].dropna(how='all').copy()
+                    df = data[ticker].copy()
                     if isinstance(df.columns, pd.MultiIndex):
                         df.columns = [col[0] for col in df.columns]
+                    if 'Close' in df.columns:
+                        df = df.dropna(subset=['Close']).copy()
                     if len(df) >= min_bars:
                         result[ticker] = df
                         loaded_count += 1

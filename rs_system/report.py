@@ -166,7 +166,7 @@ def generate_dashboard(
     if prices is not None:
         for t in candidate_tickers:
             if t in prices and prices[t] is not None and not prices[t].empty:
-                df_p = prices[t].dropna(how='all').copy()
+                df_p = prices[t].dropna(subset=['Close']).copy()
                 if isinstance(df_p.columns, pd.MultiIndex):
                     df_p.columns = [c[0] for c in df_p.columns]
                 if len(df_p) >= 10:
