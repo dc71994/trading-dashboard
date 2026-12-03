@@ -180,7 +180,7 @@ AMRUTANJAN.NS,Health Technology,Pharmaceuticals: Other
 ANANDRATHI.NS,Finance,Investment Managers
 ANANTAM.NS,Miscellaneous,Investment Trusts/Mutual Funds
 ANANTRAJ.NS,Consumer Durables,Homebuilding
-ANAWIL.NS,Producer Manufacturing,Metal Fabrication
+ANAWIL.NS,Producer Manufacturing,Electrical Products
 ANDHRAPAP.NS,Process Industries,Pulp & Paper
 ANDHRSUGAR.NS,Process Industries,Chemicals: Specialty
 ANDREWYU.NS,Producer Manufacturing,Industrial Machinery
@@ -1383,7 +1383,6 @@ JAINAM.NS,Producer Manufacturing,Metal Fabrication
 JAINIK.NS,Non-Energy Minerals,Aluminum
 JAINREC.NS,Non-Energy Minerals,Other Metals/Minerals
 JAIPURKURT.NS,Consumer Non-Durables,Apparel/Footwear
-JAKHARIA.NS,Process Industries,Textiles
 JALAN.NS,Transportation,Air Freight/Couriers
 JAMNAAUTO.NS,Producer Manufacturing,Auto Parts: OEM
 JARO.NS,Technology Services,Internet Software/Services
@@ -1399,7 +1398,6 @@ JAYSREETEA.NS,Process Industries,Agricultural Commodities/Milling
 JBMA.NS,Producer Manufacturing,Auto Parts: OEM
 JENBURPH.NS,Health Technology,Pharmaceuticals: Major
 JETFREIGHT.NS,Transportation,Airlines
-JETKNIT.NS,Consumer Non-Durables,Apparel/Footwear
 JEYYAM.NS,Consumer Non-Durables,Food: Major Diversified
 JFLLIFE.NS,Health Technology,Pharmaceuticals: Major
 JGCHEM.NS,Process Industries,Chemicals: Specialty
@@ -2581,6 +2579,7 @@ SHREEKARNI.NS,Process Industries,Textiles
 SHREEOSFM.NS,Transportation,Other Transportation
 SHREEPUSHK.NS,Process Industries,Chemicals: Specialty
 SHREERAMA.NS,Process Industries,Containers/Packaging
+SHREESIDHI.NS,Process Industries,Agricultural Commodities/Milling
 SHREMINVIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 SHRENIK.NS,Distribution Services,Wholesale Distributors
 SHREYANIND.NS,Process Industries,Pulp & Paper
