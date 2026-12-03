@@ -622,7 +622,6 @@ COLPAL.NS,Consumer Non-Durables,Household/Personal Care
 COMFINTE.NS,Commercial Services,Miscellaneous Commercial Services
 COMMITTED.NS,Transportation,Trucking
 COMPEAU.NS,Retail Trade,Specialty Stores
-COMPINFO.NS,Technology Services,Information Technology Services
 COMPUSOFT.NS,Technology Services,Information Technology Services
 COMSYN.NS,Process Industries,Containers/Packaging
 CONCOR.NS,Transportation,Railroads
@@ -953,6 +952,7 @@ FMNL.NS,Transportation,Air Freight/Couriers
 FOCE.NS,Consumer Durables,Other Consumer Specialties
 FOCUS.NS,Producer Manufacturing,Electrical Products
 FONEBOX.NS,Retail Trade,Electronics/Appliance Stores
+FOODLINK.NS,Consumer Services,Restaurants
 FOODSIN.NS,Consumer Non-Durables,Food: Specialty/Candy
 FORCAS.NS,Consumer Non-Durables,Apparel/Footwear
 FORCEMOT.NS,Consumer Durables,Motor Vehicles
