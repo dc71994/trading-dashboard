@@ -252,6 +252,86 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
                                     first_base_depth = b_dd
                                     first_vol_dry_ratio = v_dry
 
+        # --- Power Impulse -> Base -> Reclaim (Within 5% of 10 SMA) ---
+        is_power_base_reclaim = False
+        pb_imp_gain = 0.0
+        pb_power_bars = 0
+        pb_peak_rvol = 0.0
+        pb_base_days = 0
+        pb_base_dd = 0.0
+        pb_from_peak = 0.0
+        pb_dist_10sma = 0.0
+        pb_vol_dry = 1.0
+
+        if len(df) >= 70 and sma_10 is not None and ema_20 is not None and sma_50 is not None:
+            dist_10_pct = ((current_price / sma_10) - 1) * 100 if sma_10 > 0 else 999
+            dist_50_pct = ((current_price / sma_50) - 1) * 100 if sma_50 > 0 else 999
+            above_200 = (sma_200 is None) or (current_price > sma_200)
+
+            # Strictly within 5% above 10 SMA, above 20 EMA & 50 SMA, not far from 50 SMA
+            if (0.0 < dist_10_pct <= 5.0) and (current_price > ema_20) and (current_price > sma_50) and above_200 and (dist_50_pct <= 18.0):
+                lb_start = max(0, len(df) - 90)
+                lb_slice = df.iloc[lb_start:len(df) - 5]
+                if not lb_slice.empty:
+                    pk_rel = int(lb_slice['High'].argmax())
+                    pk_i = lb_start + pk_rel
+                    ds_pk = len(df) - 1 - pk_i
+                    if 15 <= ds_pk <= 85:
+                        pk_hi = float(df['High'].iloc[pk_i])
+                        from_pk = ((current_price / pk_hi) - 1) * 100 if pk_hi > 0 else -999
+                        if -20.0 <= from_pk <= 2.5:
+                            b_slice = df.iloc[pk_i:]
+                            b_lo = float(b_slice['Low'].min())
+                            b_dd_pct = ((b_lo / pk_hi) - 1) * 100 if pk_hi > 0 else -999
+                            if -35.0 <= b_dd_pct <= -7.0:
+                                sma50_full = close_series.rolling(window=50).mean()
+                                b_lo_idx = pk_i + int(b_slice['Low'].argmin())
+                                s50_low = float(sma50_full.iloc[b_lo_idx]) if (b_lo_idx < len(sma50_full) and not pd.isna(sma50_full.iloc[b_lo_idx])) else float(sma_50)
+                                b_rng = pk_hi - b_lo
+                                b_pos = ((current_price - b_lo) / b_rng * 100) if b_rng > 0 else 0
+                                if b_lo >= s50_low * 0.90 and b_pos >= 40.0:
+                                    imp_s = max(0, pk_i - 50)
+                                    imp_w = df.iloc[imp_s:pk_i + 1]
+                                    if len(imp_w) >= 10:
+                                        ll_rel = int(imp_w['Low'].iloc[:-3].argmin()) if len(imp_w) > 5 else 0
+                                        ll_idx = imp_s + ll_rel
+                                        ll_val = float(df['Low'].iloc[ll_idx])
+                                        i_gain = ((pk_hi / ll_val) - 1) * 100 if ll_val > 0 else 0
+                                        if i_gain >= 30.0:
+                                            imp_leg = df.iloc[ll_idx:pk_i + 1]
+                                            open_col = df['Open'] if 'Open' in df.columns else df['Close']
+                                            p_bars = 0
+                                            for j in range(1, len(imp_leg)):
+                                                idx_j = ll_idx + j
+                                                c_j = float(df['Close'].iloc[idx_j])
+                                                c_p = float(df['Close'].iloc[idx_j - 1])
+                                                o_j = float(open_col.iloc[idx_j])
+                                                h_j = float(df['High'].iloc[idx_j])
+                                                l_j = float(df['Low'].iloc[idx_j])
+                                                d_chg = ((c_j / c_p) - 1) * 100 if c_p > 0 else 0
+                                                rng_j = h_j - l_j
+                                                c_pos = (c_j - l_j) / rng_j if rng_j > 0 else 0
+                                                if d_chg >= 3.0 and c_j > o_j and c_pos >= 0.60:
+                                                    p_bars += 1
+                                            if p_bars >= 2:
+                                                pre_s = max(0, ll_idx - 50)
+                                                pre_v = float(df['Volume'].iloc[pre_s:ll_idx].mean()) if ll_idx > pre_s + 5 else float(df['Volume'].iloc[:pk_i].mean())
+                                                if pre_v > 0:
+                                                    pk_rv = float(imp_leg['Volume'].max()) / pre_v
+                                                    imp_av = float(imp_leg['Volume'].mean())
+                                                    rec_v10 = float(df['Volume'].iloc[-10:].mean())
+                                                    v_dry_pb = rec_v10 / imp_av if imp_av > 0 else 1.0
+                                                    if pk_rv >= 1.8:
+                                                        is_power_base_reclaim = True
+                                                        pb_imp_gain = i_gain
+                                                        pb_power_bars = p_bars
+                                                        pb_peak_rvol = pk_rv
+                                                        pb_base_days = ds_pk
+                                                        pb_base_dd = b_dd_pct
+                                                        pb_from_peak = from_pk
+                                                        pb_dist_10sma = dist_10_pct
+                                                        pb_vol_dry = v_dry_pb
+
         results.append({
             'Ticker': ticker,
             'Current_Price': current_price,
@@ -294,7 +374,16 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'First_Breakout_Gain': first_breakout_gain,
             'First_Base_Bars': first_base_bars,
             'First_Base_Depth': first_base_depth,
-            'First_Vol_Dry_Ratio': first_vol_dry_ratio
+            'First_Vol_Dry_Ratio': first_vol_dry_ratio,
+            'Is_Power_Base_Reclaim': is_power_base_reclaim,
+            'PB_Imp_Gain': pb_imp_gain,
+            'PB_Power_Bars': pb_power_bars,
+            'PB_Peak_RVOL': pb_peak_rvol,
+            'PB_Base_Days': pb_base_days,
+            'PB_Base_DD': pb_base_dd,
+            'PB_From_Peak': pb_from_peak,
+            'PB_Dist_10SMA': pb_dist_10sma,
+            'PB_Vol_Dry': pb_vol_dry
         })
 
         
@@ -307,7 +396,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'RS_Composite', 'RS_Percentile',
             'SMA_10', 'EMA_10', 'EMA_20', 'SMA_50', 'SMA_100', 'SMA_200', 'SMA_50_Rising', 'SMA_200_Rising', 'Base_Low_Price', 'Listing_Bars', 'Listing_Day_Low', 'Reclaimed_10_SMA', 'Days_Since_Peak', 'Max_Base_DD', 'Prior_Leg_Gain', 'Vol_Dry_Up',
             'Has_Breakaway_Gap', 'Is_Gap_And_Hold', 'Is_IPO_Gap', 'Gap_Days_Ago', 'Gap_Pct', 'Gap_Day_Low', 'Gap_RVOL',
-            'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio'
+            'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio',
+            'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry'
         ])
         
     # Rank and calculate percentile (0-99)
@@ -844,4 +934,28 @@ def backfill_industry_10ma_history(history_df: pd.DataFrame, prices: dict, unive
                 pct = (sum(above_flags) / len(above_flags)) * 100.0
                 df.loc[mask_date & (df['Industry'] == ind), 'Pct_Above_10MA'] = pct
 
+    return df
+
+
+def find_power_base_reclaim_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """
+    Finds stocks with a strong institutional impulse move (power green candles + volume spikes),
+    followed by an orderly multi-week base above 50 SMA, now reclaiming/sitting strictly within 5% of 10 SMA.
+    """
+    if stock_rs.empty or universe.empty:
+        return pd.DataFrame()
+
+    merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
+    if 'Is_Power_Base_Reclaim' not in merged.columns:
+        return pd.DataFrame()
+
+    df = merged[
+        (merged['Is_Power_Base_Reclaim'] == True) &
+        (merged['RS_Percentile'] >= 65) &
+        (merged['Avg_Volume'] >= 15000)
+    ].copy()
+    if df.empty:
+        return df
+
+    df = df.sort_values(by=['PB_Imp_Gain', 'PB_Peak_RVOL'], ascending=[False, False]).reset_index(drop=True)
     return df

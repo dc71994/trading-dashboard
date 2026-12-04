@@ -166,6 +166,7 @@ def generate_dashboard(
     gap_and_hold_df: pd.DataFrame = None,
     ipo_gaps_df: pd.DataFrame = None,
     first_consol_df: pd.DataFrame = None,
+    power_base_df: pd.DataFrame = None,
     prices: dict = None,
 ) -> str:
     ensure_output_dir()
@@ -195,7 +196,7 @@ def generate_dashboard(
         stock_rs.head(TOP_STOCKS_DISPLAY) if stock_rs is not None else None,
         leaders,
         basing_df, launch_pad_df, reclaimed_10_sma_df, ipo_reclaimed_10_sma_df,
-        breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df
+        breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df, power_base_df
     ]:
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
             candidate_tickers.update(df_cand['Ticker'].dropna().tolist())
@@ -685,6 +686,53 @@ def generate_dashboard(
                 <div class="chart-card-canvas" id="chart-firstconsol-{ticker_clean}"></div>
             </div>"""
 
+    # ── Build Power Base Reclaim (Within 5% of 10 SMA) rows & cards ──
+    power_base_rows = ""
+    power_base_cards = ""
+    power_base_count = 0
+    if power_base_df is not None:
+        power_base_count = len(power_base_df)
+        for i, (_, row) in enumerate(power_base_df.iterrows()):
+            ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
+            price = row.get('Current_Price', 0)
+            rs_val = int(row.get('RS_Percentile', 0))
+            pct_high = row.get('Pct_From_High', 0)
+            ind_name = row.get('Industry', 'Unknown')
+            imp_gain = row.get('PB_Imp_Gain', 0)
+            p_bars = int(row.get('PB_Power_Bars', 0))
+            pk_rvol = row.get('PB_Peak_RVOL', 0)
+            b_days = int(row.get('PB_Base_Days', 0))
+            b_dd = row.get('PB_Base_DD', 0)
+            d_10 = row.get('PB_Dist_10SMA', 0)
+            v_dry = row.get('PB_Vol_Dry', 1.0)
+            power_base_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{b_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <td class="rank-cell">{i + 1}</td>
+                <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
+                <td class="industry-cell">{ind_name}</td>
+                <td>{row.get('Sector', '—')}</td>
+                <td>₹{_format_num(price)}</td>
+                <td style="color:var(--accent); font-weight:600;">+{d_10:.1f}%</td>
+                <td style="color:#ff9100; font-weight:600;">+{imp_gain:.1f}%</td>
+                <td>{p_bars} bars</td>
+                <td style="color:#ffee58; font-family:var(--mono);">{pk_rvol:.1f}x</td>
+                <td>{b_days}d (<span style="color:{_rs_color(b_dd, True)}">{b_dd:.1f}%</span>)</td>
+                <td style="color:{'#00e676' if v_dry <= 0.6 else '#ffee58'}; font-family:var(--mono); font-weight:600;">{v_dry:.2f}x</td>
+                <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+                <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            </tr>"""
+            power_base_cards += f"""
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{b_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <div class="chart-card-header">
+                    <div class="chart-card-title">
+                        {get_copy_html(ticker_clean)}
+                        <span class="chart-card-rs">RS {rs_val}</span>
+                    </div>
+                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">+{d_10:.1f}% vs 10MA</span> · <span style="color:#ff9100;">+{imp_gain:.0f}%</span> · {b_days}d ({b_dd:.1f}%)</div>
+                </div>
+                <div class="chart-card-canvas" id="chart-powerbase-{ticker_clean}"></div>
+            </div>"""
+
     # ── Assemble stats ──
     total_stocks = len(stock_rs)
     total_industries = len(industry_rs)
@@ -1030,6 +1078,7 @@ def generate_dashboard(
     <button class="tab-btn" onclick="showTab('industries')">// Top Industries</button>
     <button class="tab-btn" onclick="showTab('stocks')">// Top Stocks</button>
     <button class="tab-btn" onclick="showTab('leaders')">// Leaders × Top Groups</button>
+    <button class="tab-btn" onclick="showTab('powerbase')" style="color:#ff9100;">// Power Base Reclaim</button>
     <button class="tab-btn" onclick="showTab('firstconsol')" style="color:#00e5ff;">// Big Base & 1st Consolidation</button>
     <button class="tab-btn" onclick="showTab('basing')" style="color:var(--accent);">// Basing Setups</button>
     <button class="tab-btn" onclick="showTab('launchpad')" style="color:var(--accent);">// Launch Pads</button>
@@ -1587,6 +1636,49 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: Power Base Reclaim (Within 5% of 10 SMA) -->
+  <div id="tab-powerbase" class="tab-panel">
+    <div class="section" style="margin-top: 24px;">
+      <div class="section-header">
+        <div class="section-header-left">
+          <span class="section-num" style="color:#ff9100; background:rgba(255,145,0,0.12);">12</span>
+          <span class="section-title">Power Impulse → Base → Reclaim (≤5% from 10 SMA) ({power_base_count})</span>
+          {_grid_toolbar_html('powerbase')}
+          <span id="powerbase-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+        </div>
+        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-powerbase')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copy
+        </button>
+      </div>
+      <div class="table-wrap" id="view-table-powerbase">
+        <table id="table-powerbase">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Industry</th>
+              <th>Sector</th>
+              <th>Price</th>
+              <th>vs 10 SMA</th>
+              <th>Impulse Leg</th>
+              <th>Power Bars</th>
+              <th>Peak RVOL</th>
+              <th>Base (Days / DD)</th>
+              <th>Vol Dry-Up</th>
+              <th>RS</th>
+              <th>Avg Vol</th>
+            </tr>
+          </thead>
+          <tbody>{power_base_rows}</tbody>
+        </table>
+      </div>
+      <div class="chart-grid" id="view-grid-powerbase" style="display:none;">
+        {power_base_cards}
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <script>
@@ -1634,15 +1726,16 @@ def generate_dashboard(
   // ── Master Copy All Tagged Lists for TradingView ──
   function copyAllTaggedLists(btn) {{
     const listDefs = [
-      {{ id: 'table-firstconsol', tag: '01. BIG BASE & 1ST CONSOLIDATION' }},
-      {{ id: 'table-basing', tag: '02. BASING SETUPS' }},
-      {{ id: 'table-launchpad', tag: '03. LAUNCH PADS' }},
-      {{ id: 'table-reclaim10', tag: '04. 10 SMA RECLAIM' }},
-      {{ id: 'table-iporeclaim10', tag: '05. IPO 10 SMA RECLAIM' }},
-      {{ id: 'table-breakaway', tag: '06. BREAKAWAY GAPS' }},
-      {{ id: 'table-gaphold', tag: '07. GAP & HOLD' }},
-      {{ id: 'table-ipogap', tag: '08. IPO GAPS' }},
-      {{ id: 'table-leaders', tag: '09. LEADERS IN LEADING GROUPS' }}
+      {{ id: 'table-powerbase', tag: '01. POWER BASE RECLAIM' }},
+      {{ id: 'table-firstconsol', tag: '02. BIG BASE & 1ST CONSOLIDATION' }},
+      {{ id: 'table-basing', tag: '03. BASING SETUPS' }},
+      {{ id: 'table-launchpad', tag: '04. LAUNCH PADS' }},
+      {{ id: 'table-reclaim10', tag: '05. 10 SMA RECLAIM' }},
+      {{ id: 'table-iporeclaim10', tag: '06. IPO 10 SMA RECLAIM' }},
+      {{ id: 'table-breakaway', tag: '07. BREAKAWAY GAPS' }},
+      {{ id: 'table-gaphold', tag: '08. GAP & HOLD' }},
+      {{ id: 'table-ipogap', tag: '09. IPO GAPS' }},
+      {{ id: 'table-leaders', tag: '10. LEADERS IN LEADING GROUPS' }}
     ];
 
     let fullOutput = [];
@@ -1770,6 +1863,7 @@ def generate_dashboard(
     updateInsights('table-gaphold', 'gaphold-insights');
     updateInsights('table-ipogap', 'ipogap-insights');
     updateInsights('table-firstconsol', 'firstconsol-insights');
+    updateInsights('table-powerbase', 'powerbase-insights');
   }}, 100);
 
   // ── Table sorting ──
@@ -2065,7 +2159,7 @@ def generate_dashboard(
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
   const chartsCreated = {{}};
-  const allGridTabs = ['stocks', 'leaders', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
+  const allGridTabs = ['stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;

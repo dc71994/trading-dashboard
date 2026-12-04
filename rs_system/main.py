@@ -32,6 +32,7 @@ from .rs_engine import (
     find_gap_and_hold_stocks,
     find_ipo_gap_stocks,
     find_first_consolidation_stocks,
+    find_power_base_reclaim_stocks,
     backfill_industry_10ma_history,
 )
 from .report import (
@@ -212,6 +213,7 @@ def main():
     gap_and_hold = find_gap_and_hold_stocks(stock_rs, universe)
     ipo_gaps = find_ipo_gap_stocks(stock_rs, universe)
     first_consol = find_first_consolidation_stocks(stock_rs, universe)
+    power_base = find_power_base_reclaim_stocks(stock_rs, universe)
 
     export_all_stocks(stock_rs)
     export_top_industries(industry_rs)
@@ -227,6 +229,7 @@ def main():
     gap_and_hold.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Gap_And_Hold_{date_stamp}.csv'), index=False)
     ipo_gaps.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_IPO_Gaps_{date_stamp}.csv'), index=False)
     first_consol.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
+    power_base.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Power_Base_Reclaim_{date_stamp}.csv'), index=False)
 
     if not args.no_dashboard:
         html_path = generate_dashboard(
@@ -239,6 +242,7 @@ def main():
             gap_and_hold_df=gap_and_hold,
             ipo_gaps_df=ipo_gaps,
             first_consol_df=first_consol,
+            power_base_df=power_base,
             prices=prices
         )
         print(f"  → {html_path}")

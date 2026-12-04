@@ -896,7 +896,7 @@ ETERNAL.NS,Transportation,Air Freight/Couriers
 ETHOSLTD.NS,Retail Trade,Catalog/Specialty Distribution
 ETL.NS,Producer Manufacturing,Industrial Machinery
 ETML.NS,Consumer Durables,Automotive Aftermarket
-EUREKAFORB.NS,Producer Manufacturing,Industrial Machinery
+EUREKAFORB.NS,Consumer Durables,Electronics/Appliances
 EUROBOND.NS,Non-Energy Minerals,Aluminum
 EUROPRATIK.NS,Producer Manufacturing,Office Equipment/Supplies
 EUROTEXIND.NS,Process Industries,Textiles
@@ -2844,7 +2844,7 @@ TATAELXSI.NS,Technology Services,Information Technology Services
 TATAINVEST.NS,Finance,Investment Banks/Brokers
 TATAPOWER.NS,Utilities,Electric Utilities
 TATASTEEL.NS,Non-Energy Minerals,Steel
-TATATECH.NS,Technology Services,Packaged Software
+TATATECH.NS,Technology Services,Information Technology Services
 TATVA.NS,Process Industries,Chemicals: Specialty
 TAURIAN.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 TBI.NS,Process Industries,Agricultural Commodities/Milling
