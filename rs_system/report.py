@@ -101,18 +101,17 @@ def _format_ma(price, ma_val) -> str:
         pct_diff = ((price / ma_val) - 1.0) * 100.0
         color = "#00e676" if pct_diff >= 0 else "#ef5350"
         sign = "+" if pct_diff >= 0 else ""
-        return f"<div style='font-family:var(--mono); line-height:1.2;'><span>₹{ma_val:,.1f}</span><div style='font-size:10px; color:{color}; font-weight:500;'>{sign}{pct_diff:.1f}%</div></div>"
+        return f"<div class='ma-cell'><span>₹{ma_val:,.1f}</span><span class='ma-pct' style='color:{color};'>{sign}{pct_diff:.1f}%</span></div>"
     except:
         return "—"
 
 
 def get_copy_html(ticker_clean: str) -> str:
-    """Returns the HTML for the copy button."""
-    return f"""
-    <div style="display:flex; align-items:center; gap:6px;">
-        <span class="mono">{ticker_clean}</span>
-        <button class="copy-btn" onclick="copyTicker(this, 'NSE:{ticker_clean}')" title="Copy NSE:{ticker_clean}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    """Returns the HTML for ticker + quick copy button."""
+    return f"""<div class="ticker-cell">
+        <span class="mono ticker-sym">{ticker_clean}</span>
+        <button class="copy-btn" onclick="event.stopPropagation(); copyTicker(this, 'NSE:{ticker_clean}')" title="Copy NSE:{ticker_clean}" aria-label="Copy {ticker_clean}">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
@@ -120,35 +119,67 @@ def get_copy_html(ticker_clean: str) -> str:
     </div>"""
 
 
-def _grid_toolbar_html(tab_key: str) -> str:
-    """Returns shared view switch, column switch, MA, Bars, and Depth Sort controls for a Chart Grid tab."""
+def _card_actions_html(tab_key: str, ticker_clean: str) -> str:
+    """Returns compact TradingView + Expand chart actions for a chart card header."""
+    return f"""<div class="card-header-actions">
+        <a class="icon-action-btn" href="https://www.tradingview.com/chart/?symbol=NSE:{ticker_clean}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="Open {ticker_clean} in TradingView" aria-label="Open {ticker_clean} in TradingView">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+        <button class="icon-action-btn" onclick="event.stopPropagation(); openChartModal('{tab_key}', '{ticker_clean}')" title="Expand chart" aria-label="Expand {ticker_clean} chart">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        </button>
+    </div>"""
+
+
+def _grid_toolbar_html(tab_key: str, depth_filter_id: str = "") -> str:
+    """Returns the unified control strip (view switch, col switch, depth/MA/Bars/Sort selects, search) for a Chart Grid tab."""
+    extra_filter_html = ""
+    if depth_filter_id:
+        extra_filter_html = f"""<select id="{depth_filter_id}" class="ctrl-select" onchange="buildIndustryChips('{tab_key}'); applyTabFilters('{tab_key}')" aria-label="Max base depth">
+              <option value="35">Max 35% Depth</option>
+              <option value="30">Max 30% Depth</option>
+              <option value="25">Max 25% Depth</option>
+              <option value="20">Max 20% Depth</option>
+              <option value="15">Max 15% Depth</option>
+              <option value="10">Max 10% Depth</option>
+            </select>"""
     return f"""
-          <div class="view-switch" style="margin-left:12px;">
-            <button class="view-switch-btn active" onclick="switchView('{tab_key}', 'table')" id="btn-view-{tab_key}-table">≡ Table</button>
-            <button class="view-switch-btn" onclick="switchView('{tab_key}', 'grid')" id="btn-view-{tab_key}-grid">⊞ Chart Grid</button>
+        <div class="toolbar-band">
+          <div class="toolbar-controls">
+            <div class="view-switch" role="group" aria-label="Display mode">
+              <button class="view-switch-btn active" onclick="switchView('{tab_key}', 'table')" id="btn-view-{tab_key}-table">≡ Table</button>
+              <button class="view-switch-btn" onclick="switchView('{tab_key}', 'grid')" id="btn-view-{tab_key}-grid">⊞ Chart Grid</button>
+            </div>
+            <div class="view-switch col-switch" id="col-switch-{tab_key}" style="display:none;" role="group" aria-label="Grid columns">
+              <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-{tab_key}">2 Col</button>
+              <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-{tab_key}">3 Col</button>
+            </div>
+            {extra_filter_html}
+            <select id="grid-ma-filter-{tab_key}" class="ctrl-select" onchange="updateGlobalMA(this.value)" aria-label="Moving averages">
+              <option value="10-50">MAs: 10 EMA + 50 SMA</option>
+              <option value="10-20-50">MAs: 10 + 20 + 50</option>
+              <option value="all">MAs: All (10, 20, 50, 200)</option>
+              <option value="none">MAs: Candles Only</option>
+            </select>
+            <select id="grid-bars-filter-{tab_key}" class="ctrl-select" onchange="updateGlobalBars(this.value)" aria-label="Chart bars window">
+              <option value="120">Bars: 120 (~6M)</option>
+              <option value="60">Bars: 60 (~3M)</option>
+              <option value="180">Bars: 180 (~9M)</option>
+              <option value="250">Bars: 250 (1 Year)</option>
+            </select>
+            <select id="grid-sort-filter-{tab_key}" class="ctrl-select" onchange="updateGlobalSort(this.value)" aria-label="Sort cards">
+              <option value="default">Sort: Default (Setup/RS)</option>
+              <option value="rs-desc">Sort: RS Percentile</option>
+              <option value="depth-tight">Sort: Depth (Tightest)</option>
+              <option value="depth-deep">Sort: Depth (Deepest)</option>
+              <option value="high-close">Sort: % From High</option>
+            </select>
           </div>
-          <div class="view-switch col-switch" id="col-switch-{tab_key}" style="margin-left:8px; display:none;">
-            <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-{tab_key}">2 View</button>
-            <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-{tab_key}">3 View</button>
+          <div class="toolbar-search">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <input type="search" id="search-{tab_key}" class="ctrl-search" placeholder="Search ticker or industry..." oninput="applyTabFilters('{tab_key}')" aria-label="Search {tab_key} stocks" />
           </div>
-          <select id="grid-ma-filter-{tab_key}" onchange="updateGlobalMA(this.value)" style="margin-left:10px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-            <option value="10-20-50">MAs: 10 + 20 + 50</option>
-            <option value="all">MAs: All (10, 20, 50, 200)</option>
-            <option value="none">MAs: None (Candles Only)</option>
-          </select>
-          <select id="grid-bars-filter-{tab_key}" onchange="updateGlobalBars(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="120">Bars: 120 (~6M)</option>
-            <option value="60">Bars: 60 (~3M)</option>
-            <option value="180">Bars: 180 (~9M)</option>
-            <option value="250">Bars: 250 (1 Year)</option>
-          </select>
-          <select id="grid-sort-filter-{tab_key}" onchange="updateGlobalSort(this.value)" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="default">Sort: Default (RS)</option>
-            <option value="depth-tight">Sort: Depth (Tightest)</option>
-            <option value="depth-deep">Sort: Depth (Deepest)</option>
-            <option value="high-close">Sort: % From High</option>
-          </select>"""
+        </div>"""
 
 
 def generate_dashboard(
@@ -261,56 +292,67 @@ def generate_dashboard(
     # ── Build industry leaderboard rows ──
     industry_rows = ""
     for _, row in industry_rs.head(TOP_INDUSTRIES_COUNT).iterrows():
-        pct_10ma = row.get('Pct_Above_10MA', 0)
+        pct_10ma = float(row.get('Pct_Above_10MA', 0) or 0)
+        bar_col = "#00e676" if pct_10ma >= 70 else ("#38bdf8" if pct_10ma >= 45 else "#ff9100")
         industry_rows += f"""
         <tr>
             <td class="rank-cell">{int(row.get('Rank', 0))}</td>
             <td class="sticky-col">{row.get('Industry', '—')}</td>
             <td>{row.get('Sector', '—')}</td>
-            <td style="color:{_rs_color(row.get('Median_RS', 0))}">{_format_num(row.get('Median_RS', 0), 0)}</td>
-            <td>{_format_num(row.get('Pct_Above_70', 0), 0)}%</td>
-            <td>{_format_num(row.get('Pct_Near_High', 0), 0)}%</td>
-            <td style="color:{_rs_color(pct_10ma)}">{_format_num(pct_10ma, 0)}%</td>
-            <td>{int(row.get('Stock_Count', 0))}</td>
+            <td class="num-cell" style="color:{_rs_color(row.get('Median_RS', 0))}">{_format_num(row.get('Median_RS', 0), 0)}</td>
+            <td class="num-cell">{_format_num(row.get('Pct_Above_70', 0), 0)}%</td>
+            <td class="num-cell">{_format_num(row.get('Pct_Near_High', 0), 0)}%</td>
+            <td>
+              <div class="breadth-bar-wrap">
+                <div class="breadth-bar-track"><div class="breadth-bar-fill" style="width:{max(0.0, min(100.0, pct_10ma)):.0f}%; background:{bar_col};"></div></div>
+                <span class="mono tabular-nums" style="color:{_rs_color(pct_10ma)}">{_format_num(pct_10ma, 0)}%</span>
+              </div>
+            </td>
+            <td class="num-cell">{int(row.get('Stock_Count', 0))}</td>
             <td>{get_copy_html(row.get('Top_Stock', '—').replace('.NS', ''))}</td>
-            <td style="color:{_rs_color(row.get('Top_Stock_RS', 0))}">{_format_num(row.get('Top_Stock_RS', 0), 0)}</td>
+            <td class="num-cell" style="color:{_rs_color(row.get('Top_Stock_RS', 0))}">{_format_num(row.get('Top_Stock_RS', 0), 0)}</td>
         </tr>"""
 
     # ── Build top stocks rows & cards ──
     stock_rows = ""
     stock_cards = ""
+    stock_count = len(stock_rs.head(TOP_STOCKS_DISPLAY))
     for i, (_, row) in enumerate(stock_rs.head(TOP_STOCKS_DISPLAY).iterrows()):
         ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
         price = row.get('Current_Price', 0)
         rs_val = int(row.get('RS_Percentile', 0))
         pct_high = row.get('Pct_From_High', 0)
         max_dd = row.get('Max_Base_DD', 0)
+        ind_name = row.get('Industry', 'Unknown')
         stock_rows += f"""
-        <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-ticker="{ticker_clean}">
+        <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-rs="{rs_val}" data-ticker="{ticker_clean}">
             <td class="rank-cell">{i + 1}</td>
             <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
-            <td>₹{_format_num(price)}</td>
-            <td>₹{_format_num(row.get('High_52W', 0))}</td>
-            <td style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
-            <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
-            <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
+            <td class="num-cell">₹{_format_num(price)}</td>
+            <td class="num-cell">₹{_format_num(row.get('High_52W', 0))}</td>
+            <td class="num-cell" style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</td>
+            <td class="rs-cell num-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+            <td class="num-cell" style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
+            <td class="num-cell" style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
+            <td class="num-cell" style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
             <td>{_format_ma(price, row.get('EMA_10'))}</td>
             <td>{_format_ma(price, row.get('EMA_20'))}</td>
             <td>{_format_ma(price, row.get('SMA_50'))}</td>
             <td>{_format_ma(price, row.get('SMA_100'))}</td>
             <td>{_format_ma(price, row.get('SMA_200'))}</td>
-            <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            <td class="num-cell">{_format_volume(row.get('Avg_Volume', 0))}</td>
         </tr>"""
         stock_cards += f"""
-        <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-ticker="{ticker_clean}">
+        <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
             <div class="chart-card-header">
-                <div class="chart-card-title">
-                    {get_copy_html(ticker_clean)}
-                    <span class="chart-card-rs">RS {rs_val}</span>
+                <div class="chart-card-top">
+                    <div class="chart-card-title">
+                        {get_copy_html(ticker_clean)}
+                        <span class="chart-card-rs">RS {rs_val}</span>
+                    </div>
+                    {_card_actions_html('stocks', ticker_clean)}
                 </div>
-                <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span><span>52W <strong style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</strong></span></div>
             </div>
             <div class="chart-card-canvas" id="chart-stocks-{ticker_clean}"></div>
         </div>"""
@@ -347,11 +389,14 @@ def generate_dashboard(
         leader_cards += f"""
         <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
             <div class="chart-card-header">
-                <div class="chart-card-title">
-                    {get_copy_html(ticker_clean)}
-                    <span class="chart-card-rs">RS {rs_val}</span>
+                <div class="chart-card-top">
+                    <div class="chart-card-title">
+                        {get_copy_html(ticker_clean)}
+                        <span class="chart-card-rs">RS {rs_val}</span>
+                    </div>
+                    {_card_actions_html('leaders', ticker_clean)}
                 </div>
-                <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span><span>52W <strong style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</strong></span></div>
             </div>
             <div class="chart-card-canvas" id="chart-leaders-{ticker_clean}"></div>
         </div>"""
@@ -386,11 +431,14 @@ def generate_dashboard(
             basing_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('basing', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span><span>52W <strong style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</strong></span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-basing-{ticker_clean}"></div>
             </div>"""
@@ -424,11 +472,14 @@ def generate_dashboard(
             launch_pad_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('launchpad', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span><span>52W <strong style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</strong></span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-launchpad-{ticker_clean}"></div>
             </div>"""
@@ -464,11 +515,14 @@ def generate_dashboard(
             reclaimed_10_sma_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('reclaim10', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span><span>52W <strong style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</strong></span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-reclaim10-{ticker_clean}"></div>
             </div>"""
@@ -505,11 +559,14 @@ def generate_dashboard(
             ipo_reclaimed_10_sma_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('iporeclaim10', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · {listing_bars}d · Depth <span style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>{listing_bars}d age</span><span>Depth <strong style="color:{_rs_color(max_dd, True)}">{_format_num(max_dd)}%</strong></span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-iporeclaim10-{ticker_clean}"></div>
             </div>"""
@@ -548,11 +605,14 @@ def generate_dashboard(
             breakaway_gaps_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('breakaway', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">Gap +{gap_pct:.1f}% ({gap_rvol:.1f}x)</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span style="color:var(--accent);">Gap +{gap_pct:.1f}% ({gap_rvol:.1f}x)</span><span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-breakaway-{ticker_clean}"></div>
             </div>"""
@@ -590,11 +650,14 @@ def generate_dashboard(
             gap_and_hold_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('gaphold', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">Held {gap_days}d (+{gap_pct:.1f}%)</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span style="color:var(--accent);">Held {gap_days}d (+{gap_pct:.1f}%)</span><span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-gaphold-{ticker_clean}"></div>
             </div>"""
@@ -634,11 +697,14 @@ def generate_dashboard(
             ipo_gaps_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('ipogap', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · {listing_bars}d · <span style="color:var(--accent);">Gap +{gap_pct:.1f}%</span> · <span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span>{listing_bars}d age</span><span style="color:var(--accent);">Gap +{gap_pct:.1f}%</span><span style="color:{_rs_color(pct_high, True)}">{_format_num(pct_high)}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-ipogap-{ticker_clean}"></div>
             </div>"""
@@ -677,11 +743,14 @@ def generate_dashboard(
             first_consol_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{c_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('firstconsol', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">{c_days}d Flag ({c_dd:.1f}%)</span> · <span style="color:#00e5ff;">Breakout +{b_gain:.1f}%</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span style="color:var(--accent);">{c_days}d Flag ({c_dd:.1f}%)</span><span style="color:#38bdf8;">Breakout +{b_gain:.1f}%</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-firstconsol-{ticker_clean}"></div>
             </div>"""
@@ -724,11 +793,14 @@ def generate_dashboard(
             power_base_cards += f"""
             <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{b_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
                 <div class="chart-card-header">
-                    <div class="chart-card-title">
-                        {get_copy_html(ticker_clean)}
-                        <span class="chart-card-rs">RS {rs_val}</span>
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('powerbase', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta">₹{_format_num(price)} · <span style="color:var(--accent);">+{d_10:.1f}% vs 10MA</span> · <span style="color:#ff9100;">+{imp_gain:.0f}%</span> · {b_days}d ({b_dd:.1f}%)</div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--accent);">+{d_10:.1f}%</strong> vs 10MA</span><span><strong style="color:#ff9100;">+{imp_gain:.0f}%</strong> leg · {b_days}d ({b_dd:.1f}%)</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-powerbase-{ticker_clean}"></div>
             </div>"""
@@ -752,20 +824,24 @@ def generate_dashboard(
 <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {{
-    --bg: #0a0a0f;
-    --surface: #12121a;
-    --surface-2: #1a1a26;
-    --border: rgba(255,255,255,0.06);
-    --text: #e8e8ed;
-    --text-muted: #6b6b7b;
+    --bg: #0b0e14;
+    --surface: #121722;
+    --surface-2: #19202e;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.14);
+    --text: #f0f2f6;
+    --text-muted: #9499ad;
     --accent: #00e676;
-    --accent-dim: rgba(0,230,118,0.12);
+    --accent-dim: rgba(0,230,118,0.14);
+    --cyan: #38bdf8;
+    --amber: #ff9100;
+    --yellow: #ffee58;
     --red: #ef5350;
     --font: 'Inter', system-ui, sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, monospace;
   }}
 
-  * {{ margin:0; padding:0; box-sizing:border-box; }}
+  * {{ margin: 0; padding: 0; box-sizing: border-box; }}
 
   body {{
     font-family: var(--font);
@@ -775,366 +851,932 @@ def generate_dashboard(
     -webkit-font-smoothing: antialiased;
   }}
 
-  .container {{
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 24px 20px 80px;
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }}
 
-  /* ── Header ── */
+  .tabular-nums {{ font-variant-numeric: tabular-nums; }}
+
+  /* ── Sticky Top Header & Nav ── */
+  .top-chrome {{
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(11, 14, 20, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }}
+  .top-chrome-inner {{
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 12px 20px 0;
+  }}
+
   .header {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 32px 0 24px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 32px;
+    padding-bottom: 12px;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: 12px;
   }}
-  .header h1 {{ font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }}
-  .header h1 span {{ color: var(--accent); }}
-  .header-actions {{
+  .brand-wrap {{
     display: flex;
     align-items: center;
     gap: 12px;
+    min-width: 0;
   }}
-  .header .date {{ font-family: var(--mono); font-size: 13px; color: var(--text-muted); }}
-
-  .copy-all-tagged-btn {{
-    padding: 8px 16px;
-    background: rgba(0, 230, 118, 0.08);
+  .brand-mark {{
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--accent-dim);
     border: 1px solid rgba(0, 230, 118, 0.4);
     color: var(--accent);
     font-family: var(--mono);
     font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }}
+  .brand-title-row {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }}
+  .header h1 {{
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }}
+  .header .date {{
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .brand-sub {{
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }}
+  .header-actions {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }}
+
+  .copy-all-tagged-btn {{
+    padding: 8px 14px;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: #06130b;
+    font-family: var(--font);
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    border-radius: 4px;
-    transition: all 0.2s;
+    border-radius: 8px;
+    transition: opacity 0.15s, transform 0.15s;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    position: relative;
+    gap: 7px;
+    white-space: nowrap;
   }}
-  .copy-all-tagged-btn::before, .copy-all-tagged-btn::after {{
-    content: '';
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border-color: var(--accent);
-    border-style: solid;
-  }}
-  .copy-all-tagged-btn::before {{ top: -1px; left: -1px; border-width: 1px 0 0 1px; }}
-  .copy-all-tagged-btn::after {{ bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }}
   .copy-all-tagged-btn:hover {{
-    background: rgba(0, 230, 118, 0.18);
-    border-color: var(--accent);
-    box-shadow: 0 0 12px rgba(0, 230, 118, 0.25);
+    opacity: 0.9;
   }}
   .copy-all-tagged-btn.copied {{
-    background: var(--accent);
-    color: #000;
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #06130b;
+  }}
+
+  /* ── Single-Row Horizontal Scroll Pill Tab Bar ── */
+  .tab-bar {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0 10px;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }}
+  .tab-bar::-webkit-scrollbar {{ display: none; }}
+  .tab-group-sep {{
+    width: 1px;
+    height: 18px;
+    background: var(--border-strong);
+    flex-shrink: 0;
+    margin: 0 4px;
+  }}
+  .tab-btn {{
+    padding: 6px 11px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }}
+  .tab-btn:hover {{
+    color: var(--text);
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+  }}
+  .tab-btn.active {{
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-color: rgba(0, 230, 118, 0.45);
+    font-weight: 600;
+  }}
+  .tab-btn.tab-amber.active {{
+    color: var(--amber);
+    background: rgba(255, 145, 0, 0.14);
+    border-color: rgba(255, 145, 0, 0.45);
+  }}
+  .tab-btn.tab-cyan.active {{
+    color: var(--cyan);
+    background: rgba(56, 189, 248, 0.14);
+    border-color: rgba(56, 189, 248, 0.45);
+  }}
+  .tab-btn.tab-yellow.active {{
+    color: var(--yellow);
+    background: rgba(255, 238, 88, 0.14);
+    border-color: rgba(255, 238, 88, 0.45);
+  }}
+  .tab-count {{
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.06);
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+  }}
+
+  .container {{
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 20px 72px;
   }}
 
   /* ── Stats Bar ── */
-  .stats-bar {{ display: flex; gap: 16px; margin-bottom: 36px; flex-wrap: wrap; }}
-  .stat-card {{ background: var(--surface); border: 1px solid var(--border); padding: 16px 24px; flex: 1; min-width: 140px; position: relative; }}
-  .stat-card::before, .stat-card::after {{ content: ''; position: absolute; width: 8px; height: 8px; border-color: var(--accent); border-style: solid; }}
-  .stat-card::before {{ top: -1px; left: -1px; border-width: 1px 0 0 1px; }}
-  .stat-card::after {{ bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }}
-  .stat-value {{ font-size: 28px; font-weight: 700; color: var(--accent); font-family: var(--mono); }}
-  .stat-label {{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-top: 4px; }}
+  .stats-bar {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }}
+  .stat-card {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }}
+  .stat-value {{
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }}
+  .stat-label {{
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }}
+  .stat-pill {{
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }}
+  .stat-pill.accent {{
+    background: var(--accent-dim);
+    border-color: rgba(0,230,118,0.3);
+    color: var(--accent);
+  }}
 
-  /* ── Section & Chart ── */
-  .section {{ margin-bottom: 40px; }}
-  .section-header {{ display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }}
-  .section-header-left {{ display: flex; align-items: center; gap: 10px; }}
-  .section-num {{ font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-dim); padding: 2px 8px; }}
-  .section-title {{ font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }}
-  
+  .tab-panel {{ display: none; }}
+  .tab-panel.active {{ display: block; }}
+
+  /* ── Section & Unified 3-Band Control Card ── */
+  .section {{ margin-bottom: 28px; }}
+  .panel-header-card {{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
+  .title-band {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }}
+  .title-band-left {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }}
+  .section-num {{
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 3px 8px;
+    border-radius: 6px;
+    flex-shrink: 0;
+  }}
+  .section-title {{
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }}
+  .count-pill {{
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }}
+
+  .toolbar-band {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }}
+  .toolbar-controls {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }}
+  .ctrl-select {{
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    height: 32px;
+  }}
+  .ctrl-select:hover {{
+    border-color: var(--border-strong);
+  }}
+  .toolbar-search {{
+    position: relative;
+    min-width: 210px;
+    flex: 1;
+    max-width: 270px;
+  }}
+  .search-icon {{
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+  }}
+  .ctrl-search {{
+    width: 100%;
+    height: 32px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px 6px 30px;
+    font-family: var(--font);
+    font-size: 12px;
+  }}
+  .ctrl-search::placeholder {{ color: var(--text-muted); }}
+
+  .chips-band {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-top: 2px;
+  }}
+  .chips-band::-webkit-scrollbar {{ display: none; }}
+  .ind-chip {{
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+  }}
+  .ind-chip:hover {{
+    color: var(--text);
+    border-color: var(--border-strong);
+  }}
+  .ind-chip.active {{
+    background: var(--accent-dim);
+    border-color: rgba(0,230,118,0.45);
+    color: var(--accent);
+  }}
+
+  /* ── Chart.js Container ── */
   .chart-container {{
     background: var(--surface);
     border: 1px solid var(--border);
-    padding: 20px;
-    height: 400px;
+    border-radius: 12px;
+    padding: 18px;
+    height: 440px;
     width: 100%;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }}
 
-  /* ── Tables ── */
-  .table-wrap {{ overflow-x: auto; border: 1px solid var(--border); background: var(--surface); }}
+  /* ── Tables (Sticky Header + Sticky Rank/Ticker + Tabular Nums) ── */
+  .table-wrap {{
+    overflow: auto;
+    max-height: 70vh;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }}
   table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-  thead th {{ background: var(--surface-2); padding: 10px 14px; text-align: left; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; position: sticky; top: 0; z-index: 2; }}
+  thead th {{
+    background: var(--surface-2);
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }}
   thead th:hover {{ color: var(--accent); }}
   thead th.sorted-asc::after {{ content: ' ▲'; color: var(--accent); font-size: 9px; }}
   thead th.sorted-desc::after {{ content: ' ▼'; color: var(--accent); font-size: 9px; }}
-  tbody td {{ padding: 8px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }}
-  tbody tr:hover {{ background: rgba(255,255,255,0.03); }}
-  .rank-cell {{ font-family: var(--mono); color: var(--text-muted); font-size: 12px; width: 36px; }}
-  .rs-cell {{ font-family: var(--mono); font-weight: 600; font-size: 14px; }}
-  .mono {{ font-family: var(--mono); font-size: 12px; }}
-  .sticky-col {{ font-weight: 500; }}
 
-  /* ── Buttons & UI ── */
+  tbody td {{
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }}
+  tbody tr:hover td {{ background: rgba(255,255,255,0.03); }}
+
+  /* Sticky # and Ticker columns when tables overflow horizontally */
+  table.sticky-first-two th:first-child, table.sticky-first-two td.rank-cell {{
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--surface);
+    width: 40px;
+    min-width: 40px;
+  }}
+  table.sticky-first-two thead th:first-child {{
+    background: var(--surface-2);
+    z-index: 4;
+  }}
+  table.sticky-first-two th:nth-child(2), table.sticky-first-two td.sticky-col {{
+    position: sticky;
+    left: 40px;
+    z-index: 2;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+  }}
+  table.sticky-first-two thead th:nth-child(2) {{
+    background: var(--surface-2);
+    z-index: 4;
+  }}
+  table.sticky-first-two tbody tr:hover td.rank-cell,
+  table.sticky-first-two tbody tr:hover td.sticky-col {{
+    background: #171e2c;
+  }}
+
+  .rank-cell {{ font-family: var(--mono); color: var(--text-muted); font-size: 12px; }}
+  .rs-cell {{ font-family: var(--mono); font-weight: 700; font-size: 13px; }}
+  .num-cell {{ font-family: var(--mono); font-size: 12px; }}
+  .mono {{ font-family: var(--mono); font-size: 12px; }}
+  .sticky-col {{ font-weight: 600; }}
+  .industry-cell {{
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
+  }}
+  .ma-cell {{
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.25;
+    display: flex;
+    flex-direction: column;
+  }}
+  .ma-pct {{ font-size: 11px; font-weight: 600; }}
+
+  .breadth-bar-wrap {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 135px;
+  }}
+  .breadth-bar-track {{
+    flex: 1;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }}
+  .breadth-bar-fill {{
+    height: 100%;
+    border-radius: 999px;
+  }}
+
+  /* ── Buttons & Ticker Cell ── */
+  .ticker-cell {{ display: inline-flex; align-items: center; gap: 6px; }}
+  .ticker-sym {{ font-weight: 600; color: var(--text); }}
+
   .copy-btn {{
     background: none;
     border: none;
     color: var(--text-muted);
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     padding: 4px;
     border-radius: 4px;
-    transition: all 0.2s;
+    transition: all 0.15s;
   }}
   .copy-btn:hover {{
     color: var(--accent);
     background: var(--surface-2);
   }}
   .copy-btn.copied {{
-    color: #fff;
+    color: #06130b;
     background: var(--accent);
   }}
-  
+
   .copy-all-btn {{
-    padding: 6px 14px;
+    padding: 6px 12px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--text);
-    font-family: var(--mono);
+    font-family: var(--font);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    border-radius: 4px;
-    transition: all 0.2s;
+    border-radius: 7px;
+    transition: all 0.15s;
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
   }}
   .copy-all-btn:hover {{
-    background: rgba(255,255,255,0.08);
     border-color: var(--accent);
     color: var(--accent);
   }}
 
-  .tab-bar {{ display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 0; flex-wrap: wrap; }}
-  .tab-btn {{ padding: 10px 20px; font-family: var(--mono); font-size: 12px; color: var(--text-muted); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.15s; }}
-  .tab-btn:hover {{ color: var(--text); }}
-  .tab-btn.active {{ color: var(--accent); border-bottom-color: var(--accent); }}
-  .tab-panel {{ display: none; }}
-  .tab-panel.active {{ display: block; }}
-
   /* ── View Switcher Buttons ── */
   .view-switch {{
     display: inline-flex;
-    background: var(--surface-2);
+    background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 7px;
     padding: 2px;
     gap: 2px;
+    height: 32px;
+    align-items: center;
   }}
   .view-switch-btn {{
     background: none;
     border: none;
     color: var(--text-muted);
-    font-family: var(--mono);
-    font-size: 11px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
     padding: 4px 10px;
-    border-radius: 3px;
+    border-radius: 5px;
     cursor: pointer;
     transition: all 0.15s;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
+    white-space: nowrap;
   }}
   .view-switch-btn:hover {{ color: var(--text); }}
   .view-switch-btn.active {{
-    background: var(--surface);
+    background: var(--surface-2);
     color: var(--accent);
     font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
   }}
 
-  /* ── Chart Grid (Deepvue Style Box Layout) ── */
+  /* ── Chart Grid ── */
   .chart-grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-    gap: 16px;
-    margin-top: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 4px;
   }}
   .chart-grid.cols-2 {{
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }}
   .chart-grid.cols-2 .chart-card-canvas {{
-    height: 360px;
+    height: 340px;
   }}
   .chart-grid.cols-3 {{
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }}
   .chart-grid.cols-3 .chart-card-canvas {{
-    height: 270px;
+    height: 265px;
   }}
-  @media (max-width: 900px) {{
-    .chart-grid.cols-2, .chart-grid.cols-3 {{
-      grid-template-columns: 1fr;
-    }}
-  }}
+
   .chart-card {{
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 12px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    min-width: 0;
     transition: border-color 0.2s, box-shadow 0.2s;
   }}
   .chart-card:hover {{
-    border-color: rgba(0, 230, 118, 0.3);
-    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    border-color: rgba(0, 230, 118, 0.38);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
   }}
   .chart-card-header {{
     padding: 10px 14px;
     background: var(--surface-2);
     border-bottom: 1px solid var(--border);
     display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+  }}
+  .chart-card-top {{
+    display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
   }}
   .chart-card-title {{
     display: flex;
     align-items: center;
     gap: 8px;
-  }}
-  .chart-card-ticker {{
-    font-family: var(--mono);
-    font-size: 14px;
-    font-weight: 700;
-    color: #fff;
+    min-width: 0;
   }}
   .chart-card-rs {{
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 3px;
-    background: rgba(0, 230, 118, 0.12);
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--accent-dim);
     color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }}
+  .card-header-actions {{
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }}
+  .icon-action-btn {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+  }}
+  .icon-action-btn:hover {{
+    color: var(--accent);
+    border-color: rgba(0,230,118,0.4);
   }}
   .chart-card-meta {{
-    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
     color: var(--text-muted);
     font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
   }}
   .chart-card-canvas {{
     width: 100%;
-    height: 270px;
+    height: 265px;
     position: relative;
-    background: #0d0d14;
+    background: #0d1119;
+  }}
+
+  /* ── Fullscreen Chart Modal ── */
+  .modal-backdrop {{
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(5, 7, 11, 0.82);
+    backdrop-filter: blur(6px);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }}
+  .modal-backdrop.open {{ display: flex; }}
+  .modal-panel {{
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 980px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }}
+  .modal-header {{
+    padding: 12px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }}
+  .modal-title {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    font-weight: 600;
+  }}
+  .modal-actions {{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }}
+  .modal-btn {{
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }}
+  .modal-btn:hover {{
+    border-color: var(--accent);
+    color: var(--accent);
+  }}
+  .modal-canvas {{
+    width: 100%;
+    height: 480px;
+    background: #0d1119;
+  }}
+
+  /* ── Responsive Breakpoints ── */
+  @media (max-width: 1120px) {{
+    .chart-grid.cols-3 {{
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+  }}
+  @media (max-width: 900px) {{
+    .stats-bar {{
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }}
+    .chart-grid, .chart-grid.cols-2, .chart-grid.cols-3 {{
+      grid-template-columns: 1fr;
+    }}
+    .col-switch {{ display: none !important; }}
+    .chart-container {{ height: 340px; padding: 12px; }}
+  }}
+  @media (max-width: 600px) {{
+    .top-chrome-inner {{ padding: 10px 14px 0; }}
+    .container {{ padding: 14px 14px 56px; }}
+    .brand-sub {{ display: none; }}
+    .header h1 {{ font-size: 16px; }}
+    .toolbar-search {{ max-width: 100%; min-width: 100%; }}
+    .modal-canvas {{ height: 320px; }}
+    table.sticky-first-two th:first-child, table.sticky-first-two td.rank-cell {{ position: static; }}
+    table.sticky-first-two th:nth-child(2), table.sticky-first-two td.sticky-col {{ left: 0; }}
   }}
 
 </style>
 </head>
 <body>
-<div class="container">
 
-  <!-- Header -->
-  <div class="header">
-    <h1><span>//</span> RS System — NSE Full Market</h1>
-    <div class="header-actions">
-      <button class="copy-all-tagged-btn" onclick="copyAllTaggedLists(this)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
-        Copy All Lists with Tags
-      </button>
-      <div class="date">Generated: {date_stamp}</div>
+<div class="top-chrome">
+  <div class="top-chrome-inner">
+    <!-- Slim Sticky Header -->
+    <div class="header">
+      <div class="brand-wrap">
+        <div class="brand-mark">RS</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>RS System — NSE Full Market</h1>
+            <div class="date">Scan: {date_stamp}</div>
+          </div>
+          <div class="brand-sub">Relative Strength Leaders · Industry Breadth · Base &amp; Reclaim Setups</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="copy-all-tagged-btn" onclick="copyAllTaggedLists(this)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+          Copy All Lists with Tags
+        </button>
+      </div>
+    </div>
+
+    <!-- Single-Line Horizontal Scrollable Pill Tabs with Live Counts -->
+    <div class="tab-bar" role="tablist" aria-label="Scanner tabs">
+      <button class="tab-btn active" data-tab="trend" onclick="showTab('trend', this)">Industry Trend</button>
+      <button class="tab-btn" data-tab="sectors" onclick="showTab('sectors', this)">Sectors</button>
+      <button class="tab-btn" data-tab="industries" onclick="showTab('industries', this)">Top Industries <span class="tab-count">{TOP_INDUSTRIES_COUNT}</span></button>
+      <span class="tab-group-sep"></span>
+      <button class="tab-btn" data-tab="stocks" onclick="showTab('stocks', this)">Top Stocks <span class="tab-count">{stock_count}</span></button>
+      <button class="tab-btn" data-tab="leaders" onclick="showTab('leaders', this)">Leaders × Groups <span class="tab-count">{leader_count}</span></button>
+      <span class="tab-group-sep"></span>
+      <button class="tab-btn tab-amber" data-tab="powerbase" onclick="showTab('powerbase', this)">Power Base Reclaim <span class="tab-count">{power_base_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="firstconsol" onclick="showTab('firstconsol', this)">Big Base &amp; 1st Consol <span class="tab-count">{first_consol_count}</span></button>
+      <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
+      <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
+      <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
+      <button class="tab-btn" data-tab="iporeclaim10" onclick="showTab('iporeclaim10', this)">IPO 10 SMA <span class="tab-count">{ipo_reclaimed_10_sma_count}</span></button>
+      <span class="tab-group-sep"></span>
+      <button class="tab-btn tab-yellow" data-tab="breakaway" onclick="showTab('breakaway', this)">Breakaway Gaps <span class="tab-count">{breakaway_gaps_count}</span></button>
+      <button class="tab-btn tab-yellow" data-tab="gaphold" onclick="showTab('gaphold', this)">Gap &amp; Hold <span class="tab-count">{gap_and_hold_count}</span></button>
+      <button class="tab-btn tab-yellow" data-tab="ipogap" onclick="showTab('ipogap', this)">IPO Gaps <span class="tab-count">{ipo_gaps_count}</span></button>
     </div>
   </div>
+</div>
+
+<div class="container">
 
   <!-- Stats Bar -->
   <div class="stats-bar">
     <div class="stat-card">
-      <div class="stat-value">{total_stocks:,}</div>
-      <div class="stat-label">Stocks Scanned</div>
+      <div>
+        <div class="stat-label">Stocks Scanned</div>
+        <div class="stat-value">{total_stocks:,}</div>
+      </div>
+      <span class="stat-pill">NSE</span>
     </div>
     <div class="stat-card">
-      <div class="stat-value">{total_industries}</div>
-      <div class="stat-label">Industries Ranked</div>
+      <div>
+        <div class="stat-label">Industries Ranked</div>
+        <div class="stat-value">{total_industries}</div>
+      </div>
+      <span class="stat-pill">Top {TOP_INDUSTRIES_COUNT}</span>
     </div>
     <div class="stat-card">
-      <div class="stat-value">{stocks_above_80}</div>
-      <div class="stat-label">RS ≥ 80</div>
+      <div>
+        <div class="stat-label">RS ≥ 80 Universe</div>
+        <div class="stat-value" style="color:var(--accent);">{stocks_above_80}</div>
+      </div>
+      <span class="stat-pill accent">{leader_count} Leaders</span>
     </div>
     <div class="stat-card">
-      <div class="stat-value">{leader_count}</div>
-      <div class="stat-label">Leaders in Top Groups</div>
+      <div>
+        <div class="stat-label">Power Base Reclaim</div>
+        <div class="stat-value" style="color:var(--amber);">{power_base_count}</div>
+      </div>
+      <span class="stat-pill">≤5% 10 SMA</span>
     </div>
-  </div>
-
-  <!-- Tabs -->
-  <div class="tab-bar">
-    <button class="tab-btn active" onclick="showTab('trend')">// Industry Trend</button>
-    <button class="tab-btn" onclick="showTab('sectors')">// Sector Indices</button>
-    <button class="tab-btn" onclick="showTab('industries')">// Top Industries</button>
-    <button class="tab-btn" onclick="showTab('stocks')">// Top Stocks</button>
-    <button class="tab-btn" onclick="showTab('leaders')">// Leaders × Top Groups</button>
-    <button class="tab-btn" onclick="showTab('powerbase')" style="color:#ff9100;">// Power Base Reclaim</button>
-    <button class="tab-btn" onclick="showTab('firstconsol')" style="color:#00e5ff;">// Big Base & 1st Consolidation</button>
-    <button class="tab-btn" onclick="showTab('basing')" style="color:var(--accent);">// Basing Setups</button>
-    <button class="tab-btn" onclick="showTab('launchpad')" style="color:var(--accent);">// Launch Pads</button>
-    <button class="tab-btn" onclick="showTab('reclaim10')" style="color:var(--accent);">// 10 SMA Reclaim</button>
-    <button class="tab-btn" onclick="showTab('iporeclaim10')" style="color:var(--accent);">// IPO 10 SMA Reclaim</button>
-    <button class="tab-btn" onclick="showTab('breakaway')" style="color:#ffee58;">// Breakaway Gaps</button>
-    <button class="tab-btn" onclick="showTab('gaphold')" style="color:#ffee58;">// Gap & Hold</button>
-    <button class="tab-btn" onclick="showTab('ipogap')" style="color:#ffee58;">// IPO Gaps</button>
   </div>
   
   <!-- Tab: Industry Trend -->
   <div id="tab-trend" class="tab-panel active">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">00</span>
-          <span class="section-title">Industry RS Rotation</span>
-          <select id="industry-count-filter" onchange="rebuildIndustryChart()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 12px; border-radius:4px; font-family:var(--mono); font-size:12px; cursor:pointer;">
-            <option value="10">Top 10</option>
-            <option value="20">Top 20</option>
-          </select>
-          <select id="industry-metric-filter" onchange="rebuildIndustryChart()" style="margin-left:8px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 12px; border-radius:4px; font-family:var(--mono); font-size:12px; cursor:pointer;">
-            <option value="rs">Metric: Median RS</option>
-            <option value="10ma">Metric: % Above 10 MA</option>
-          </select>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">00</span>
+            <span class="section-title">Industry RS Rotation</span>
+          </div>
+          <div class="toolbar-controls">
+            <select id="industry-count-filter" class="ctrl-select" onchange="rebuildIndustryChart()">
+              <option value="10">Top 10</option>
+              <option value="20">Top 20</option>
+            </select>
+            <select id="industry-metric-filter" class="ctrl-select" onchange="rebuildIndustryChart()">
+              <option value="rs">Metric: Median RS</option>
+              <option value="10ma">Metric: % Above 10 MA</option>
+            </select>
+          </div>
         </div>
       </div>
-      <div class="chart-container" style="height:480px;">
+      <div class="chart-container" style="height:460px;">
         <canvas id="industryChart"></canvas>
       </div>
     </div>
 
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">01</span>
-          <span class="section-title">Industry Breadth — % of Stocks Above 10 MA (Over Time)</span>
-          <select id="industry-breadth-count-filter" onchange="rebuildIndustryChart()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 12px; border-radius:4px; font-family:var(--mono); font-size:12px; cursor:pointer;">
-            <option value="10">Top 10</option>
-            <option value="20">Top 20</option>
-          </select>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">01</span>
+            <span class="section-title">Industry Breadth — % of Stocks Above 10 MA (Over Time)</span>
+          </div>
+          <div class="toolbar-controls">
+            <select id="industry-breadth-count-filter" class="ctrl-select" onchange="rebuildIndustryChart()">
+              <option value="10">Top 10</option>
+              <option value="20">Top 20</option>
+            </select>
+          </div>
         </div>
       </div>
-      <div class="chart-container" style="height:480px;">
+      <div class="chart-container" style="height:460px;">
         <canvas id="industryBreadthChart"></canvas>
       </div>
     </div>
     
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">02</span>
-          <span class="section-title">Sector Index RS Rotation (vs Nifty 50)</span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">02</span>
+            <span class="section-title">Sector Index RS Rotation (vs Nifty 50)</span>
+          </div>
         </div>
       </div>
-      <div class="chart-container" style="height:480px;">
+      <div class="chart-container" style="height:460px;">
         <canvas id="sectorChart"></canvas>
       </div>
     </div>
@@ -1142,10 +1784,14 @@ def generate_dashboard(
 
   <!-- Tab: Sector Index RS -->
   <div id="tab-sectors" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <span class="section-num">01</span>
-        <span class="section-title">Sectoral Index Relative Strength vs Nifty 50</span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">01</span>
+            <span class="section-title">Sectoral Index Relative Strength vs Nifty 50</span>
+          </div>
+        </div>
       </div>
       <div class="table-wrap">
         <table id="table-sectors">
@@ -1167,13 +1813,17 @@ def generate_dashboard(
 
   <!-- Tab: Industry Leaderboard -->
   <div id="tab-industries" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <span class="section-num">02</span>
-        <span class="section-title">Top {TOP_INDUSTRIES_COUNT} Industries by Relative Strength</span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">02</span>
+            <span class="section-title">Top {TOP_INDUSTRIES_COUNT} Industries by Relative Strength</span>
+          </div>
+        </div>
       </div>
       <div class="table-wrap">
-        <table id="table-industries">
+        <table id="table-industries" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1196,20 +1846,24 @@ def generate_dashboard(
 
   <!-- Tab: Top Stocks -->
   <div id="tab-stocks" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">03</span>
-          <span class="section-title">Top {TOP_STOCKS_DISPLAY} Stocks by RS Percentile</span>
-          {_grid_toolbar_html('stocks')}
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">03</span>
+            <span class="section-title">Top {TOP_STOCKS_DISPLAY} Stocks by RS Percentile</span>
+            <span class="count-pill" id="count-badge-stocks">{stock_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-stocks')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-stocks')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('stocks')}
+        <div class="chips-band" id="chips-stocks"></div>
       </div>
       <div class="table-wrap" id="view-table-stocks">
-        <table id="table-stocks">
+        <table id="table-stocks" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1232,7 +1886,7 @@ def generate_dashboard(
           <tbody>{stock_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-stocks" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-stocks" style="display:none;">
         {stock_cards}
       </div>
     </div>
@@ -1240,20 +1894,24 @@ def generate_dashboard(
 
   <!-- Tab: Leaders in Leading Groups -->
   <div id="tab-leaders" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">04</span>
-          <span class="section-title">Leaders in Top {TOP_INDUSTRIES_COUNT} Industries (RS ≥ 80)</span>
-          {_grid_toolbar_html('leaders')}
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">04</span>
+            <span class="section-title">Leaders in Top {TOP_INDUSTRIES_COUNT} Industries (RS ≥ 80)</span>
+            <span class="count-pill" id="count-badge-leaders">{leader_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-leaders')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-leaders')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('leaders')}
+        <div class="chips-band" id="chips-leaders"></div>
       </div>
       <div class="table-wrap" id="view-table-leaders">
-        <table id="table-leaders">
+        <table id="table-leaders" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1277,7 +1935,7 @@ def generate_dashboard(
           <tbody>{leader_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-leaders" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-leaders" style="display:none;">
         {leader_cards}
       </div>
     </div>
@@ -1285,29 +1943,24 @@ def generate_dashboard(
 
   <!-- Tab: Basing Setups -->
   <div id="tab-basing" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">05</span>
-          <span class="section-title">High Momentum Basing (<span id="basing-count">{basing_count}</span>)</span>
-          <select id="base-depth-filter" onchange="filterBasing()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="35">Max 35% Depth</option>
-            <option value="30">Max 30% Depth</option>
-            <option value="25">Max 25% Depth</option>
-            <option value="20">Max 20% Depth</option>
-            <option value="15">Max 15% Depth</option>
-            <option value="10">Max 10% Depth</option>
-          </select>
-          {_grid_toolbar_html('basing')}
-          <span id="basing-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">05</span>
+            <span class="section-title">High Momentum Basing</span>
+            <span class="count-pill" id="basing-count">{basing_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-basing')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-basing')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('basing', 'base-depth-filter')}
+        <div class="chips-band" id="chips-basing"></div>
       </div>
       <div class="table-wrap" id="view-table-basing">
-        <table id="table-basing">
+        <table id="table-basing" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1326,7 +1979,7 @@ def generate_dashboard(
           <tbody>{basing_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-basing" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-basing" style="display:none;">
         {basing_cards}
       </div>
     </div>
@@ -1334,21 +1987,24 @@ def generate_dashboard(
 
   <!-- Tab: Launch Pads -->
   <div id="tab-launchpad" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">06</span>
-          <span class="section-title">Launch Pad Setups ({launch_pad_count})</span>
-          {_grid_toolbar_html('launchpad')}
-          <span id="launchpad-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">06</span>
+            <span class="section-title">Launch Pad Setups</span>
+            <span class="count-pill" id="count-badge-launchpad">{launch_pad_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-launchpad')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-launchpad')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('launchpad')}
+        <div class="chips-band" id="chips-launchpad"></div>
       </div>
       <div class="table-wrap" id="view-table-launchpad">
-        <table id="table-launchpad">
+        <table id="table-launchpad" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1366,7 +2022,7 @@ def generate_dashboard(
           <tbody>{launch_pad_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-launchpad" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-launchpad" style="display:none;">
         {launch_pad_cards}
       </div>
     </div>
@@ -1374,29 +2030,24 @@ def generate_dashboard(
 
   <!-- Tab: 10 SMA Reclaim -->
   <div id="tab-reclaim10" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">07</span>
-          <span class="section-title">10-Day SMA Reclaim (<span id="reclaim-count">{reclaimed_10_sma_count}</span>)</span>
-          <select id="reclaim-depth-filter" onchange="filterReclaim()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="35">Max 35% Depth</option>
-            <option value="30">Max 30% Depth</option>
-            <option value="25">Max 25% Depth</option>
-            <option value="20">Max 20% Depth</option>
-            <option value="15">Max 15% Depth</option>
-            <option value="10">Max 10% Depth</option>
-          </select>
-          {_grid_toolbar_html('reclaim10')}
-          <span id="reclaim-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">07</span>
+            <span class="section-title">10-Day SMA Reclaim</span>
+            <span class="count-pill" id="reclaim-count">{reclaimed_10_sma_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-reclaim10')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-reclaim10')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('reclaim10', 'reclaim-depth-filter')}
+        <div class="chips-band" id="chips-reclaim10"></div>
       </div>
       <div class="table-wrap" id="view-table-reclaim10">
-        <table id="table-reclaim10">
+        <table id="table-reclaim10" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1416,7 +2067,7 @@ def generate_dashboard(
           <tbody>{reclaimed_10_sma_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-reclaim10" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-reclaim10" style="display:none;">
         {reclaimed_10_sma_cards}
       </div>
     </div>
@@ -1424,29 +2075,24 @@ def generate_dashboard(
 
   <!-- Tab: IPO 10 SMA Reclaim -->
   <div id="tab-iporeclaim10" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num">08</span>
-          <span class="section-title">IPO 10-Day SMA Reclaim (<span id="ipo-reclaim-count">{ipo_reclaimed_10_sma_count}</span>)</span>
-          <select id="ipo-reclaim-depth-filter" onchange="filterIPOReclaim()" style="margin-left:16px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); padding:4px 8px; border-radius:4px; font-family:var(--mono); font-size:12px;">
-            <option value="35">Max 35% Depth</option>
-            <option value="30">Max 30% Depth</option>
-            <option value="25">Max 25% Depth</option>
-            <option value="20">Max 20% Depth</option>
-            <option value="15">Max 15% Depth</option>
-            <option value="10">Max 10% Depth</option>
-          </select>
-          {_grid_toolbar_html('iporeclaim10')}
-          <span id="ipo-reclaim-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">08</span>
+            <span class="section-title">IPO 10-Day SMA Reclaim</span>
+            <span class="count-pill" id="ipo-reclaim-count">{ipo_reclaimed_10_sma_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-iporeclaim10')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-iporeclaim10')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('iporeclaim10', 'ipo-reclaim-depth-filter')}
+        <div class="chips-band" id="chips-iporeclaim10"></div>
       </div>
       <div class="table-wrap" id="view-table-iporeclaim10">
-        <table id="table-iporeclaim10">
+        <table id="table-iporeclaim10" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1466,7 +2112,7 @@ def generate_dashboard(
           <tbody>{ipo_reclaimed_10_sma_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-iporeclaim10" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-iporeclaim10" style="display:none;">
         {ipo_reclaimed_10_sma_cards}
       </div>
     </div>
@@ -1474,21 +2120,24 @@ def generate_dashboard(
 
   <!-- Tab: Breakaway Gaps -->
   <div id="tab-breakaway" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">09</span>
-          <span class="section-title">Breakaway / High-Volume Gap-Ups ({breakaway_gaps_count})</span>
-          {_grid_toolbar_html('breakaway')}
-          <span id="breakaway-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--yellow); background:rgba(255,238,88,0.14);">09</span>
+            <span class="section-title">Breakaway / High-Volume Gap-Ups</span>
+            <span class="count-pill" id="count-badge-breakaway">{breakaway_gaps_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-breakaway')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-breakaway')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('breakaway')}
+        <div class="chips-band" id="chips-breakaway"></div>
       </div>
       <div class="table-wrap" id="view-table-breakaway">
-        <table id="table-breakaway">
+        <table id="table-breakaway" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1507,7 +2156,7 @@ def generate_dashboard(
           <tbody>{breakaway_gaps_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-breakaway" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-breakaway" style="display:none;">
         {breakaway_gaps_cards}
       </div>
     </div>
@@ -1515,21 +2164,24 @@ def generate_dashboard(
 
   <!-- Tab: Gap & Hold -->
   <div id="tab-gaphold" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">10</span>
-          <span class="section-title">Gap & Hold / Consolidation ({gap_and_hold_count})</span>
-          {_grid_toolbar_html('gaphold')}
-          <span id="gaphold-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--yellow); background:rgba(255,238,88,0.14);">10</span>
+            <span class="section-title">Gap &amp; Hold / Consolidation</span>
+            <span class="count-pill" id="count-badge-gaphold">{gap_and_hold_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-gaphold')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-gaphold')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('gaphold')}
+        <div class="chips-band" id="chips-gaphold"></div>
       </div>
       <div class="table-wrap" id="view-table-gaphold">
-        <table id="table-gaphold">
+        <table id="table-gaphold" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1548,7 +2200,7 @@ def generate_dashboard(
           <tbody>{gap_and_hold_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-gaphold" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-gaphold" style="display:none;">
         {gap_and_hold_cards}
       </div>
     </div>
@@ -1556,21 +2208,24 @@ def generate_dashboard(
 
   <!-- Tab: IPO Gaps -->
   <div id="tab-ipogap" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num" style="color:#ffee58; background:rgba(255,238,88,0.12);">11</span>
-          <span class="section-title">IPO Power Gaps ({ipo_gaps_count})</span>
-          {_grid_toolbar_html('ipogap')}
-          <span id="ipogap-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--yellow); background:rgba(255,238,88,0.14);">11</span>
+            <span class="section-title">IPO Power Gaps</span>
+            <span class="count-pill" id="count-badge-ipogap">{ipo_gaps_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-ipogap')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-ipogap')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('ipogap')}
+        <div class="chips-band" id="chips-ipogap"></div>
       </div>
       <div class="table-wrap" id="view-table-ipogap">
-        <table id="table-ipogap">
+        <table id="table-ipogap" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1589,7 +2244,7 @@ def generate_dashboard(
           <tbody>{ipo_gaps_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-ipogap" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-ipogap" style="display:none;">
         {ipo_gaps_cards}
       </div>
     </div>
@@ -1597,21 +2252,24 @@ def generate_dashboard(
 
   <!-- Tab: Big Base & First Consolidation -->
   <div id="tab-firstconsol" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num" style="color:#00e5ff; background:rgba(0,229,255,0.12);">05</span>
-          <span class="section-title">Big Base & 1st Consolidation ({first_consol_count})</span>
-          {_grid_toolbar_html('firstconsol')}
-          <span id="firstconsol-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--cyan); background:rgba(56,189,248,0.14);">05</span>
+            <span class="section-title">Big Base &amp; 1st Consolidation</span>
+            <span class="count-pill" id="count-badge-firstconsol">{first_consol_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-firstconsol')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-firstconsol')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('firstconsol')}
+        <div class="chips-band" id="chips-firstconsol"></div>
       </div>
       <div class="table-wrap" id="view-table-firstconsol">
-        <table id="table-firstconsol">
+        <table id="table-firstconsol" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1630,7 +2288,7 @@ def generate_dashboard(
           <tbody>{first_consol_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-firstconsol" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-firstconsol" style="display:none;">
         {first_consol_cards}
       </div>
     </div>
@@ -1638,21 +2296,24 @@ def generate_dashboard(
 
   <!-- Tab: Power Base Reclaim (Within 5% of 10 SMA) -->
   <div id="tab-powerbase" class="tab-panel">
-    <div class="section" style="margin-top: 24px;">
-      <div class="section-header">
-        <div class="section-header-left">
-          <span class="section-num" style="color:#ff9100; background:rgba(255,145,0,0.12);">12</span>
-          <span class="section-title">Power Impulse → Base → Reclaim (≤5% from 10 SMA) ({power_base_count})</span>
-          {_grid_toolbar_html('powerbase')}
-          <span id="powerbase-insights" style="margin-left:16px; font-size:12px; color:var(--text-muted); font-family:var(--mono);"></span>
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--amber); background:rgba(255,145,0,0.14);">12</span>
+            <span class="section-title">Power Impulse → Base → Reclaim (≤5% from 10 SMA)</span>
+            <span class="count-pill" id="count-badge-powerbase">{power_base_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-powerbase')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
         </div>
-        <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-powerbase')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy
-        </button>
+        {_grid_toolbar_html('powerbase')}
+        <div class="chips-band" id="chips-powerbase"></div>
       </div>
       <div class="table-wrap" id="view-table-powerbase">
-        <table id="table-powerbase">
+        <table id="table-powerbase" class="sticky-first-two">
           <thead>
             <tr>
               <th>#</th>
@@ -1673,12 +2334,28 @@ def generate_dashboard(
           <tbody>{power_base_rows}</tbody>
         </table>
       </div>
-      <div class="chart-grid" id="view-grid-powerbase" style="display:none;">
+      <div class="chart-grid cols-3" id="view-grid-powerbase" style="display:none;">
         {power_base_cards}
       </div>
     </div>
   </div>
 
+</div>
+
+<!-- Fullscreen Chart Inspector Modal -->
+<div id="chart-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-ticker-title" onclick="if (event.target === this) closeChartModal();">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-ticker-title"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="stepChartModal(-1)" aria-label="Previous chart">← Prev</button>
+        <button class="modal-btn" onclick="stepChartModal(1)" aria-label="Next chart">Next →</button>
+        <a id="modal-tv-link" class="modal-btn" href="#" target="_blank" rel="noopener">TradingView ↗</a>
+        <button class="modal-btn" onclick="closeChartModal()" aria-label="Close modal">Esc · Close</button>
+      </div>
+    </div>
+    <div id="modal-chart-canvas" class="modal-canvas"></div>
+  </div>
 </div>
 
 <script>
@@ -1779,92 +2456,140 @@ def generate_dashboard(
     }});
   }}
 
-  // ── Tab switching ──
-  function showTab(name) {{
+  // ── Tab switching (with persistence) ──
+  function showTab(name, btnEl) {{
+    const panel = document.getElementById('tab-' + name);
+    if (!panel) return;
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-' + name).classList.add('active');
-    event.target.classList.add('active');
+    panel.classList.add('active');
+    const targetBtn = btnEl || document.querySelector(`.tab-btn[data-tab="${{name}}"]`);
+    if (targetBtn) {{
+      targetBtn.classList.add('active');
+      targetBtn.scrollIntoView({{ behavior: 'smooth', block: 'nearest', inline: 'center' }});
+    }}
+    try {{ localStorage.setItem('rs_active_tab', name); }} catch (e) {{}}
+    if (typeof allGridTabs !== 'undefined' && allGridTabs.includes(name)) {{
+      const gridWrap = document.getElementById(`view-grid-${{name}}`);
+      if (gridWrap && gridWrap.style.display === 'grid') {{
+        resizeTabCharts(name);
+      }}
+    }}
   }}
 
-  function applyDepthFilter(selectId, tableId, gridId, countId, insightsId) {{
-    const maxDepth = parseFloat(document.getElementById(selectId).value) * -1;
-    const rows = document.querySelectorAll(`#${{tableId}} tbody tr`);
-    const cards = document.querySelectorAll(`#${{gridId}} .chart-card`);
-    let visibleCount = 0;
+  const activeIndustryFilter = {{}};
+  const tabDepthSelectMap = {{
+    basing: 'base-depth-filter',
+    reclaim10: 'reclaim-depth-filter',
+    iporeclaim10: 'ipo-reclaim-depth-filter'
+  }};
+  const tabCountElMap = {{
+    basing: 'basing-count',
+    reclaim10: 'reclaim-count',
+    iporeclaim10: 'ipo-reclaim-count'
+  }};
 
+  function buildIndustryChips(tabKey) {{
+    const chipsWrap = document.getElementById(`chips-${{tabKey}}`);
+    const table = document.getElementById(`table-${{tabKey}}`);
+    if (!chipsWrap || !table) return;
+
+    const rows = Array.from(table.querySelectorAll('tbody tr'));
+    const depthSelId = tabDepthSelectMap[tabKey];
+    const maxDepth = depthSelId && document.getElementById(depthSelId)
+      ? parseFloat(document.getElementById(depthSelId).value) * -1
+      : null;
+
+    const counts = {{}};
+    let depthTotal = 0;
     rows.forEach(row => {{
       const baseDepth = parseFloat(row.getAttribute('data-base-depth'));
-      if (isNaN(baseDepth) || baseDepth >= maxDepth) {{
-        row.style.display = '';
-        visibleCount++;
-      }} else {{
-        row.style.display = 'none';
+      if (maxDepth !== null && !isNaN(baseDepth) && baseDepth < maxDepth) return;
+      depthTotal++;
+      const ind = row.getAttribute('data-industry');
+      if (ind && ind !== 'Unknown' && ind !== '—') {{
+        counts[ind] = (counts[ind] || 0) + 1;
       }}
     }});
 
-    cards.forEach(card => {{
-      const baseDepth = parseFloat(card.getAttribute('data-base-depth'));
-      card.style.display = (isNaN(baseDepth) || baseDepth >= maxDepth) ? '' : 'none';
+    const currentInd = activeIndustryFilter[tabKey] || 'ALL';
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    let html = `<button class="ind-chip ${{currentInd === 'ALL' ? 'active' : ''}}" onclick="setIndustryChip('${{tabKey}}', 'ALL')">All <span class="mono">${{depthTotal}}</span></button>`;
+    sorted.forEach(([ind, cnt]) => {{
+      const safeInd = ind.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+      html += `<button class="ind-chip ${{currentInd === ind ? 'active' : ''}}" onclick="setIndustryChip('${{tabKey}}', '${{safeInd}}')">${{ind}} <span class="mono">${{cnt}}</span></button>`;
     }});
-
-    const countEl = document.getElementById(countId);
-    if (countEl) {{
-      countEl.textContent = (visibleCount === rows.length) ? `${{rows.length}}` : `${{visibleCount}}/${{rows.length}}`;
-    }}
-
-    updateInsights(tableId, insightsId);
+    chipsWrap.innerHTML = html;
   }}
 
-  function filterBasing() {{
-    applyDepthFilter('base-depth-filter', 'table-basing', 'view-grid-basing', 'basing-count', 'basing-insights');
+  function setIndustryChip(tabKey, ind) {{
+    activeIndustryFilter[tabKey] = ind;
+    buildIndustryChips(tabKey);
+    applyTabFilters(tabKey);
   }}
 
-  function filterReclaim() {{
-    applyDepthFilter('reclaim-depth-filter', 'table-reclaim10', 'view-grid-reclaim10', 'reclaim-count', 'reclaim-insights');
-  }}
+  function applyTabFilters(tabKey) {{
+    const table = document.getElementById(`table-${{tabKey}}`);
+    const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
+    if (!table) return;
 
-  function filterIPOReclaim() {{
-    applyDepthFilter('ipo-reclaim-depth-filter', 'table-iporeclaim10', 'view-grid-iporeclaim10', 'ipo-reclaim-count', 'ipo-reclaim-insights');
-  }}
-  
-  function updateInsights(tableId, spanId) {{
-    const rows = document.querySelectorAll(`#${{tableId}} tbody tr`);
-    const counts = {{}};
-    let totalVisible = 0;
-    
+    const depthSelId = tabDepthSelectMap[tabKey];
+    const maxDepth = depthSelId && document.getElementById(depthSelId)
+      ? parseFloat(document.getElementById(depthSelId).value) * -1
+      : null;
+    const selectedInd = activeIndustryFilter[tabKey] || 'ALL';
+    const q = (document.getElementById(`search-${{tabKey}}`)?.value || '').trim().toLowerCase();
+
+    const rows = Array.from(table.querySelectorAll('tbody tr'));
+    let visibleCount = 0;
     rows.forEach(row => {{
-      if (row.style.display !== 'none') {{
-        const ind = row.getAttribute('data-industry');
-        if (ind && ind !== 'Unknown' && ind !== '—') {{
-          counts[ind] = (counts[ind] || 0) + 1;
-        }}
-        totalVisible++;
-      }}
+      const baseDepth = parseFloat(row.getAttribute('data-base-depth'));
+      const ind = (row.getAttribute('data-industry') || '');
+      const ticker = (row.getAttribute('data-ticker') || '').toLowerCase();
+      const depthOk = (maxDepth === null || isNaN(baseDepth) || baseDepth >= maxDepth);
+      const indOk = (selectedInd === 'ALL' || ind === selectedInd);
+      const qOk = (!q || ticker.includes(q) || ind.toLowerCase().includes(q));
+      const show = depthOk && indOk && qOk;
+      row.style.display = show ? '' : 'none';
+      if (show) visibleCount++;
     }});
-    
-    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const span = document.getElementById(spanId);
-    if (span && sorted.length > 0) {{
-      const txt = sorted.map(s => `${{s[0]}} (${{s[1]}})`).join(', ');
-      span.textContent = `Top Industries: ${{txt}}`;
-    }} else if (span) {{
-      span.textContent = '';
+
+    if (gridWrap) {{
+      const cards = Array.from(gridWrap.querySelectorAll('.chart-card'));
+      cards.forEach(card => {{
+        const baseDepth = parseFloat(card.getAttribute('data-base-depth'));
+        const ind = (card.getAttribute('data-industry') || '');
+        const ticker = (card.getAttribute('data-ticker') || '').toLowerCase();
+        const depthOk = (maxDepth === null || isNaN(baseDepth) || baseDepth >= maxDepth);
+        const indOk = (selectedInd === 'ALL' || ind === selectedInd);
+        const qOk = (!q || ticker.includes(q) || ind.toLowerCase().includes(q));
+        card.style.display = (depthOk && indOk && qOk) ? '' : 'none';
+      }});
+    }}
+
+    const countEl = document.getElementById(tabCountElMap[tabKey] || `count-badge-${{tabKey}}`);
+    if (countEl) {{
+      countEl.textContent = (visibleCount === rows.length) ? `${{rows.length}}` : `${{visibleCount}} / ${{rows.length}}`;
     }}
   }}
-  
-  // Run on load
+
+  function filterBasing() {{ buildIndustryChips('basing'); applyTabFilters('basing'); }}
+  function filterReclaim() {{ buildIndustryChips('reclaim10'); applyTabFilters('reclaim10'); }}
+  function filterIPOReclaim() {{ buildIndustryChips('iporeclaim10'); applyTabFilters('iporeclaim10'); }}
+
+  // Run on load (sync chips + filters + restore active tab)
   setTimeout(() => {{
-    filterBasing();
-    filterReclaim();
-    filterIPOReclaim();
-    updateInsights('table-launchpad', 'launchpad-insights');
-    updateInsights('table-breakaway', 'breakaway-insights');
-    updateInsights('table-gaphold', 'gaphold-insights');
-    updateInsights('table-ipogap', 'ipogap-insights');
-    updateInsights('table-firstconsol', 'firstconsol-insights');
-    updateInsights('table-powerbase', 'powerbase-insights');
-  }}, 100);
+    ['stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+      buildIndustryChips(k);
+      applyTabFilters(k);
+    }});
+    try {{
+      const savedTab = localStorage.getItem('rs_active_tab');
+      if (savedTab && document.getElementById('tab-' + savedTab)) {{
+        showTab(savedTab);
+      }}
+    }} catch (e) {{}}
+  }}, 40);
 
   // ── Table sorting ──
   document.querySelectorAll('table').forEach(table => {{
@@ -1938,7 +2663,7 @@ def generate_dashboard(
       return map[name] || name.replace('Nifty ', '');
   }}
   
-  // Common chart config
+  // Common chart config with interactive legend hover focus
   function getChartOptions(yLabel) {{
       return {{
           responsive: true,
@@ -1950,19 +2675,41 @@ def generate_dashboard(
           plugins: {{
               legend: {{
                   position: 'bottom',
+                  onHover: function(e, legendItem, legend) {{
+                      const ci = legend.chart;
+                      ci.data.datasets.forEach((ds, idx) => {{
+                          if (!ds._origColor) ds._origColor = ds.borderColor;
+                          if (idx === legendItem.datasetIndex) {{
+                              ds.borderColor = ds._origColor;
+                              ds.borderWidth = 3;
+                          }} else {{
+                              ds.borderColor = 'rgba(148, 153, 173, 0.16)';
+                              ds.borderWidth = 1;
+                          }}
+                      }});
+                      ci.update('none');
+                  }},
+                  onLeave: function(e, legendItem, legend) {{
+                      const ci = legend.chart;
+                      ci.data.datasets.forEach(ds => {{
+                          if (ds._origColor) ds.borderColor = ds._origColor;
+                          ds.borderWidth = 2;
+                      }});
+                      ci.update('none');
+                  }},
                   labels: {{
-                      color: '#8b9bb4',
+                      color: '#9499ad',
                       font: {{ family: "'JetBrains Mono', monospace", size: 11 }},
-                      padding: 16,
+                      padding: 14,
                       usePointStyle: true,
                       pointStyle: 'circle'
                   }}
               }},
               tooltip: {{
-                  backgroundColor: '#1a1a26',
-                  titleColor: '#e8e8ed',
-                  bodyColor: '#8b9bb4',
-                  borderColor: 'rgba(255,255,255,0.1)',
+                  backgroundColor: '#121722',
+                  titleColor: '#f0f2f6',
+                  bodyColor: '#c4c8d8',
+                  borderColor: 'rgba(255,255,255,0.14)',
                   borderWidth: 1,
                   titleFont: {{ family: "'JetBrains Mono', monospace", size: 12 }},
                   bodyFont: {{ family: "'JetBrains Mono', monospace", size: 11 }},
@@ -1978,8 +2725,8 @@ def generate_dashboard(
               x: {{
                   grid: {{ color: 'rgba(255,255,255,0.04)' }},
                   ticks: {{
-                      color: '#6b6b7b',
-                      font: {{ family: "'JetBrains Mono', monospace", size: 10 }},
+                      color: '#9499ad',
+                      font: {{ family: "'JetBrains Mono', monospace", size: 11 }},
                       maxRotation: 45,
                       autoSkip: true,
                       maxTicksLimit: 15
@@ -1988,14 +2735,14 @@ def generate_dashboard(
               y: {{
                   grid: {{ color: 'rgba(255,255,255,0.04)' }},
                   ticks: {{
-                      color: '#6b6b7b',
-                      font: {{ family: "'JetBrains Mono', monospace", size: 10 }}
+                      color: '#9499ad',
+                      font: {{ family: "'JetBrains Mono', monospace", size: 11 }}
                   }},
                   title: {{
                       display: !!yLabel,
                       text: yLabel || '',
-                      color: '#6b6b7b',
-                      font: {{ family: "'JetBrains Mono', monospace", size: 11 }}
+                      color: '#9499ad',
+                      font: {{ family: "'Inter', sans-serif", size: 11 }}
                   }}
               }}
           }}
@@ -2037,6 +2784,7 @@ def generate_dashboard(
                   borderWidth: 2,
                   pointRadius: 3,
                   pointHoverRadius: 5,
+                  spanGaps: true,
                   tension: 0.2
               }};
           }});
@@ -2095,8 +2843,8 @@ def generate_dashboard(
           breadthOpts.scales.y.min = 0;
           breadthOpts.scales.y.max = 100;
           breadthOpts.scales.y.ticks = {{
-              color: '#6b6b7b',
-              font: {{ family: "'JetBrains Mono', monospace", size: 10 }},
+              color: '#9499ad',
+              font: {{ family: "'JetBrains Mono', monospace", size: 11 }},
               callback: (v) => v + '%'
           }};
           breadthOpts.plugins.tooltip.callbacks.label = (ctx) => {{
@@ -2165,6 +2913,19 @@ def generate_dashboard(
   let currentGridCols = 3;
   let currentSortMode = 'default';
 
+  const cardResizeObserver = (typeof ResizeObserver !== 'undefined')
+    ? new ResizeObserver(entries => {{
+        for (const entry of entries) {{
+          const container = entry.target;
+          const cObj = chartsCreated[container.id];
+          if (cObj && entry.contentRect.width > 0) {{
+            const h = currentGridCols === 2 ? 340 : 265;
+            cObj.chart.resize(Math.floor(entry.contentRect.width), h);
+          }}
+        }}
+      }})
+    : null;
+
   function switchView(tabKey, mode) {{
     const tblWrap = document.getElementById(`view-table-${{tabKey}}`);
     const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
@@ -2175,12 +2936,14 @@ def generate_dashboard(
     if (mode === 'grid') {{
       tblWrap.style.display = 'none';
       gridWrap.style.display = 'grid';
+      gridWrap.classList.toggle('cols-2', currentGridCols === 2);
+      gridWrap.classList.toggle('cols-3', currentGridCols !== 2);
       btnTable.classList.remove('active');
       btnGrid.classList.add('active');
       if (colSwitch) colSwitch.style.display = 'inline-flex';
       applySortToGrid(tabKey, currentSortMode);
       renderGridCharts(tabKey);
-      setTimeout(() => resizeTabCharts(tabKey), 20);
+      requestAnimationFrame(() => resizeTabCharts(tabKey));
     }} else {{
       tblWrap.style.display = 'block';
       gridWrap.style.display = 'none';
@@ -2197,13 +2960,13 @@ def generate_dashboard(
     cards.sort((a, b) => {{
       if (mode === 'default') {{
         return (parseInt(a.getAttribute('data-orig-idx'), 10) || 0) - (parseInt(b.getAttribute('data-orig-idx'), 10) || 0);
+      }} else if (mode === 'rs-desc') {{
+        return (parseFloat(b.getAttribute('data-rs')) || 0) - (parseFloat(a.getAttribute('data-rs')) || 0);
       }} else if (mode === 'depth-tight') {{
-        // Max_Base_DD closer to 0 (e.g., -5 > -25) comes first
         const da = parseFloat(a.getAttribute('data-base-depth'));
         const db = parseFloat(b.getAttribute('data-base-depth'));
         return (isNaN(db) ? -999 : db) - (isNaN(da) ? -999 : da);
       }} else if (mode === 'depth-deep') {{
-        // Deepest first (e.g., -35 < -5)
         const da = parseFloat(a.getAttribute('data-base-depth'));
         const db = parseFloat(b.getAttribute('data-base-depth'));
         return (isNaN(da) ? 999 : da) - (isNaN(db) ? 999 : db);
@@ -2233,36 +2996,30 @@ def generate_dashboard(
     allGridTabs.forEach(k => {{
       const grid = document.getElementById(`view-grid-${{k}}`);
       if (grid) {{
-        if (cols === 2) {{
-          grid.classList.add('cols-2');
-          grid.classList.remove('cols-3');
-        }} else {{
-          grid.classList.add('cols-3');
-          grid.classList.remove('cols-2');
-        }}
+        grid.classList.toggle('cols-2', cols === 2);
+        grid.classList.toggle('cols-3', cols !== 2);
       }}
       const b2 = document.getElementById(`btn-col-2-${{k}}`);
       const b3 = document.getElementById(`btn-col-3-${{k}}`);
       if (b2 && b3) {{
-        if (cols === 2) {{
-          b2.classList.add('active');
-          b3.classList.remove('active');
-        }} else {{
-          b3.classList.add('active');
-          b2.classList.remove('active');
-        }}
+        b2.classList.toggle('active', cols === 2);
+        b3.classList.toggle('active', cols !== 2);
       }}
     }});
 
-    // Resize all existing charts to fit their new container width and height
     setTimeout(() => {{
       Object.keys(chartsCreated).forEach(canvasId => {{
         const cObj = chartsCreated[canvasId];
         const container = document.getElementById(canvasId);
-        if (cObj && container) {{
-          const targetHeight = cols === 2 ? 360 : 270;
-          cObj.chart.resize(container.clientWidth || (cols === 2 ? 650 : 420), targetHeight);
-          cObj.chart.timeScale().fitContent();
+        if (cObj && container && container.clientWidth > 0) {{
+          const targetHeight = cols === 2 ? 340 : 265;
+          cObj.chart.resize(container.clientWidth, targetHeight);
+          const bLen = cObj.bars.length;
+          const fromIdx = Math.max(0, bLen - currentBarsCount);
+          cObj.chart.timeScale().setVisibleRange({{
+            from: cObj.bars[fromIdx].time,
+            to: cObj.bars[bLen - 1].time
+          }});
         }}
       }});
     }}, 40);
@@ -2277,8 +3034,8 @@ def generate_dashboard(
       const canvasId = `chart-${{tabKey}}-${{ticker}}`;
       const cObj = chartsCreated[canvasId];
       const container = document.getElementById(canvasId);
-      if (cObj && container) {{
-        const targetHeight = currentGridCols === 2 ? 360 : 270;
+      if (cObj && container && container.clientWidth > 0) {{
+        const targetHeight = currentGridCols === 2 ? 340 : 265;
         cObj.chart.resize(container.clientWidth, targetHeight);
       }}
     }});
@@ -2286,13 +3043,11 @@ def generate_dashboard(
 
   function updateGlobalMA(val) {{
     currentMAMode = val;
-    // sync all MA dropdowns across tabs
     allGridTabs.forEach(k => {{
       const sel = document.getElementById(`grid-ma-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
 
-    // Update lines visibility across all instantiated charts
     Object.keys(chartsCreated).forEach(canvasId => {{
       const cObj = chartsCreated[canvasId];
       if (!cObj) return;
@@ -2301,18 +3056,22 @@ def generate_dashboard(
       cObj.sma50.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
       cObj.sma200.applyOptions({{ visible: (val === 'all') }});
     }});
+    if (modalState.chartObj) {{
+      modalState.chartObj.ema10.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
+      modalState.chartObj.ema20.applyOptions({{ visible: (val === '10-20-50' || val === 'all') }});
+      modalState.chartObj.sma50.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
+      modalState.chartObj.sma200.applyOptions({{ visible: (val === 'all') }});
+    }}
   }}
 
   function updateGlobalBars(val) {{
     const count = parseInt(val, 10);
     currentBarsCount = count;
-    // sync all bars dropdowns across tabs
     allGridTabs.forEach(k => {{
       const sel = document.getElementById(`grid-bars-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
 
-    // Update time range / visible bars across all charts
     Object.keys(chartsCreated).forEach(canvasId => {{
       const cObj = chartsCreated[canvasId];
       if (!cObj || !cObj.bars || cObj.bars.length === 0) return;
@@ -2323,7 +3082,154 @@ def generate_dashboard(
         to: cObj.bars[bLen - 1].time
       }});
     }});
+    if (modalState.chartObj && modalState.chartObj.bars.length > 0) {{
+      const bLen = modalState.chartObj.bars.length;
+      const fromIdx = Math.max(0, bLen - count);
+      modalState.chartObj.chart.timeScale().setVisibleRange({{
+        from: modalState.chartObj.bars[fromIdx].time,
+        to: modalState.chartObj.bars[bLen - 1].time
+      }});
+    }}
   }}
+
+  function mountLightweightChart(container, ticker, targetHeight) {{
+    const bars = candlesData[ticker];
+    if (!bars || bars.length === 0) {{
+      container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:12px;font-family:var(--mono);">No chart data available</div>';
+      return null;
+    }}
+
+    const chart = LightweightCharts.createChart(container, {{
+      width: container.clientWidth || 360,
+      height: targetHeight,
+      layout: {{
+        background: {{ color: '#0d1119' }},
+        textColor: '#9499ad',
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 10,
+      }},
+      grid: {{
+        vertLines: {{ color: 'rgba(255,255,255,0.03)' }},
+        horzLines: {{ color: 'rgba(255,255,255,0.03)' }},
+      }},
+      crosshair: {{
+        mode: LightweightCharts.CrosshairMode.Normal,
+      }},
+      rightPriceScale: {{
+        borderColor: 'rgba(255,255,255,0.08)',
+        scaleMargins: {{ top: 0.08, bottom: 0.24 }},
+      }},
+      timeScale: {{
+        borderColor: 'rgba(255,255,255,0.08)',
+        visible: true,
+      }},
+    }});
+
+    const candleSeries = chart.addCandlestickSeries({{
+      upColor: '#00e676',
+      downColor: '#ef5350',
+      borderVisible: false,
+      wickUpColor: '#00e676',
+      wickDownColor: '#ef5350',
+      lastValueVisible: true,
+      priceLineVisible: false,
+    }});
+    candleSeries.setData(bars.map(b => ({{
+      time: b.time, open: b.open, high: b.high, low: b.low, close: b.close
+    }})));
+
+    // Hide volume badge on price axis so it never overlaps price labels
+    const volumeSeries = chart.addHistogramSeries({{
+      priceFormat: {{ type: 'volume' }},
+      priceScaleId: '',
+      lastValueVisible: false,
+      priceLineVisible: false,
+      scaleMargins: {{ top: 0.78, bottom: 0 }},
+    }});
+    volumeSeries.setData(bars.map(b => ({{
+      time: b.time,
+      value: b.volume,
+      color: b.close >= b.open ? 'rgba(0, 230, 118, 0.36)' : 'rgba(239, 83, 80, 0.36)'
+    }})));
+
+    const ema10Series = chart.addLineSeries({{
+      color: '#38bdf8',
+      lineWidth: 1.5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: (currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all')
+    }});
+    ema10Series.setData(bars.filter(b => b.ema10 !== null).map(b => ({{ time: b.time, value: b.ema10 }})));
+
+    const ema20Series = chart.addLineSeries({{
+      color: '#b388ff',
+      lineWidth: 1.5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: (currentMAMode === '10-20-50' || currentMAMode === 'all')
+    }});
+    ema20Series.setData(bars.filter(b => b.ema20 !== null).map(b => ({{ time: b.time, value: b.ema20 }})));
+
+    const sma50Series = chart.addLineSeries({{
+      color: '#ff9100',
+      lineWidth: 1.5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: (currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all')
+    }});
+    sma50Series.setData(bars.filter(b => b.sma50 !== null).map(b => ({{ time: b.time, value: b.sma50 }})));
+
+    const sma200Series = chart.addLineSeries({{
+      color: '#f0f2f6',
+      lineWidth: 1.5,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      visible: (currentMAMode === 'all')
+    }});
+    sma200Series.setData(bars.filter(b => b.sma200 !== null).map(b => ({{ time: b.time, value: b.sma200 }})));
+
+    const bLen = bars.length;
+    const fromIdx = Math.max(0, bLen - currentBarsCount);
+    chart.timeScale().setVisibleRange({{
+      from: bars[fromIdx].time,
+      to: bars[bLen - 1].time
+    }});
+
+    return {{
+      chart,
+      bars,
+      candleSeries,
+      volumeSeries,
+      ema10: ema10Series,
+      ema20: ema20Series,
+      sma50: sma50Series,
+      sma200: sma200Series
+    }};
+  }}
+
+  const lazyChartObserver = (typeof IntersectionObserver !== 'undefined')
+    ? new IntersectionObserver((entries) => {{
+        entries.forEach(entry => {{
+          if (!entry.isIntersecting) return;
+          const container = entry.target;
+          const tabKey = container.getAttribute('data-tab-key');
+          const ticker = container.getAttribute('data-ticker');
+          if (!chartsCreated[container.id] && tabKey && ticker) {{
+            try {{
+              const h = currentGridCols === 2 ? 340 : 265;
+              const obj = mountLightweightChart(container, ticker, h);
+              if (obj) {{
+                chartsCreated[container.id] = obj;
+                if (cardResizeObserver) cardResizeObserver.observe(container);
+              }}
+            }} catch (err) {{
+              console.error('Error lazy-rendering chart for ' + ticker, err);
+            }}
+          }}
+          lazyChartObserver.unobserve(container);
+        }});
+      }}, {{ rootMargin: '320px 0px' }})
+    : null;
 
   function renderGridCharts(tabKey) {{
     const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
@@ -2334,133 +3240,117 @@ def generate_dashboard(
       const ticker = card.getAttribute('data-ticker');
       const canvasId = `chart-${{tabKey}}-${{ticker}}`;
       const container = document.getElementById(canvasId);
-
       if (!container || chartsCreated[canvasId]) return;
 
-      const bars = candlesData[ticker];
-      if (!bars || bars.length === 0) {{
-        container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:12px;font-family:var(--mono);">No chart data available</div>';
-        return;
-      }}
-
-      try {{
-        const targetHeight = currentGridCols === 2 ? 360 : 270;
-        const chart = LightweightCharts.createChart(container, {{
-          width: container.clientWidth || (currentGridCols === 2 ? 650 : 400),
-          height: targetHeight,
-          layout: {{
-            background: {{ color: '#0e0e17' }},
-            textColor: '#8e8ea0',
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: 10,
-          }},
-          grid: {{
-            vertLines: {{ color: 'rgba(255,255,255,0.03)' }},
-            horzLines: {{ color: 'rgba(255,255,255,0.03)' }},
-          }},
-          crosshair: {{
-            mode: LightweightCharts.CrosshairMode.Normal,
-          }},
-          rightPriceScale: {{
-            borderColor: 'rgba(255,255,255,0.06)',
-            scaleMargins: {{ top: 0.1, bottom: 0.25 }},
-          }},
-          timeScale: {{
-            borderColor: 'rgba(255,255,255,0.06)',
-            visible: true,
-          }},
-        }});
-
-        // 1. Candlestick series (ONLY price tag visible on the price axis)
-        const candleSeries = chart.addCandlestickSeries({{
-          upColor: '#00e676',
-          downColor: '#ef5350',
-          borderVisible: false,
-          wickUpColor: '#00e676',
-          wickDownColor: '#ef5350',
-          lastValueVisible: true,
-          priceLineVisible: false,
-        }});
-        candleSeries.setData(bars.map(b => ({{
-          time: b.time, open: b.open, high: b.high, low: b.low, close: b.close
-        }})));
-
-        // 2. Volume series at bottom
-        const volumeSeries = chart.addHistogramSeries({{
-          priceFormat: {{ type: 'volume' }},
-          priceScaleId: '',
-          lastValueVisible: true,
-          scaleMargins: {{ top: 0.8, bottom: 0 }},
-        }});
-        volumeSeries.setData(bars.map(b => ({{
-          time: b.time,
-          value: b.volume,
-          color: b.close >= b.open ? 'rgba(0, 230, 118, 0.4)' : 'rgba(239, 83, 80, 0.4)'
-        }})));
-
-        // 3. 10 EMA (cyan) - axis label and price tag disabled for clean view
-        const ema10Series = chart.addLineSeries({{
-          color: '#00e5ff',
-          lineWidth: 1.5,
-          lastValueVisible: false,
-          priceLineVisible: false,
-          visible: (currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all')
-        }});
-        ema10Series.setData(bars.filter(b => b.ema10 !== null).map(b => ({{ time: b.time, value: b.ema10 }})));
-
-        // 4. 20 EMA (purple)
-        const ema20Series = chart.addLineSeries({{
-          color: '#b388ff',
-          lineWidth: 1.5,
-          lastValueVisible: false,
-          priceLineVisible: false,
-          visible: (currentMAMode === '10-20-50' || currentMAMode === 'all')
-        }});
-        ema20Series.setData(bars.filter(b => b.ema20 !== null).map(b => ({{ time: b.time, value: b.ema20 }})));
-
-        // 5. 50 SMA (orange)
-        const sma50Series = chart.addLineSeries({{
-          color: '#ff9100',
-          lineWidth: 1.5,
-          lastValueVisible: false,
-          priceLineVisible: false,
-          visible: (currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all')
-        }});
-        sma50Series.setData(bars.filter(b => b.sma50 !== null).map(b => ({{ time: b.time, value: b.sma50 }})));
-
-        // 6. 200 SMA (white)
-        const sma200Series = chart.addLineSeries({{
-          color: '#ffffff',
-          lineWidth: 1.5,
-          lastValueVisible: false,
-          priceLineVisible: false,
-          visible: (currentMAMode === 'all')
-        }});
-        sma200Series.setData(bars.filter(b => b.sma200 !== null).map(b => ({{ time: b.time, value: b.sma200 }})));
-
-        // Apply initial bars view range
-        const bLen = bars.length;
-        const fromIdx = Math.max(0, bLen - currentBarsCount);
-        chart.timeScale().setVisibleRange({{
-          from: bars[fromIdx].time,
-          to: bars[bLen - 1].time
-        }});
-
-        chartsCreated[canvasId] = {{
-          chart: chart,
-          bars: bars,
-          candleSeries: candleSeries,
-          volumeSeries: volumeSeries,
-          ema10: ema10Series,
-          ema20: ema20Series,
-          sma50: sma50Series,
-          sma200: sma200Series
-        }};
-      }} catch (err) {{
-        console.error('Error rendering chart for ' + ticker, err);
+      container.setAttribute('data-tab-key', tabKey);
+      container.setAttribute('data-ticker', ticker);
+      if (lazyChartObserver) {{
+        lazyChartObserver.observe(container);
+      }} else {{
+        try {{
+          const targetHeight = currentGridCols === 2 ? 340 : 265;
+          const obj = mountLightweightChart(container, ticker, targetHeight);
+          if (obj) {{
+            chartsCreated[canvasId] = obj;
+            if (cardResizeObserver) cardResizeObserver.observe(container);
+          }}
+        }} catch (err) {{
+          console.error('Error rendering chart for ' + ticker, err);
+        }}
       }}
     }});
   }}
+
+  // ── Fullscreen Chart Modal (Prev/Next + Arrow Keys) ──
+  const modalState = {{ tabKey: null, ticker: null, chartObj: null }};
+
+  function getVisibleTabTickers(tabKey) {{
+    const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
+    if (!gridWrap) return [];
+    return Array.from(gridWrap.querySelectorAll('.chart-card'))
+      .filter(c => c.style.display !== 'none')
+      .sort((a, b) => (parseInt(a.style.order || '0', 10)) - (parseInt(b.style.order || '0', 10)))
+      .map(c => ({{
+        ticker: c.getAttribute('data-ticker'),
+        rs: c.getAttribute('data-rs') || '',
+        metaHtml: c.querySelector('.chart-card-meta')?.innerHTML || ''
+      }}));
+  }}
+
+  function openChartModal(tabKey, ticker) {{
+    const modal = document.getElementById('chart-modal');
+    const titleEl = document.getElementById('modal-ticker-title');
+    const tvLink = document.getElementById('modal-tv-link');
+    const container = document.getElementById('modal-chart-canvas');
+    if (!modal || !container) return;
+
+    modalState.tabKey = tabKey;
+    modalState.ticker = ticker;
+    const item = getVisibleTabTickers(tabKey).find(x => x.ticker === ticker) || {{ ticker, rs: '', metaHtml: '' }};
+
+    titleEl.innerHTML = `<span class="mono" style="font-size:16px; font-weight:700;">${{ticker}}</span>` +
+      (item.rs ? `<span class="chart-card-rs">RS ${{item.rs}}</span>` : '') +
+      `<span class="chart-card-meta">${{item.metaHtml}}</span>`;
+    if (tvLink) tvLink.href = `https://www.tradingview.com/chart/?symbol=NSE:${{ticker}}`;
+
+    modal.classList.add('open');
+    if (modalState.chartObj) {{
+      try {{ modalState.chartObj.chart.remove(); }} catch (e) {{}}
+      modalState.chartObj = null;
+    }}
+    container.innerHTML = '';
+    requestAnimationFrame(() => {{
+      const h = window.innerWidth <= 600 ? 320 : 480;
+      modalState.chartObj = mountLightweightChart(container, ticker, h);
+    }});
+  }}
+
+  function closeChartModal() {{
+    const modal = document.getElementById('chart-modal');
+    if (modal) modal.classList.remove('open');
+    if (modalState.chartObj) {{
+      try {{ modalState.chartObj.chart.remove(); }} catch (e) {{}}
+      modalState.chartObj = null;
+    }}
+    modalState.tabKey = null;
+    modalState.ticker = null;
+  }}
+
+  function stepChartModal(delta) {{
+    if (!modalState.tabKey || !modalState.ticker) return;
+    const items = getVisibleTabTickers(modalState.tabKey);
+    if (!items.length) return;
+    const idx = items.findIndex(x => x.ticker === modalState.ticker);
+    const nextIdx = idx < 0 ? 0 : (idx + delta + items.length) % items.length;
+    openChartModal(modalState.tabKey, items[nextIdx].ticker);
+  }}
+
+  document.addEventListener('keydown', (e) => {{
+    if (!modalState.tabKey) return;
+    if (e.key === 'Escape') closeChartModal();
+    if (e.key === 'ArrowRight') stepChartModal(1);
+    if (e.key === 'ArrowLeft') stepChartModal(-1);
+  }});
+
+  document.addEventListener('click', (e) => {{
+    const hdr = e.target.closest('.chart-card-header');
+    if (!hdr || e.target.closest('button, a')) return;
+    const card = hdr.closest('.chart-card');
+    const grid = card?.closest('.chart-grid');
+    if (!card || !grid || !grid.id) return;
+    const tabKey = grid.id.replace('view-grid-', '');
+    const ticker = card.getAttribute('data-ticker');
+    if (tabKey && ticker) openChartModal(tabKey, ticker);
+  }});
+
+  window.addEventListener('resize', () => {{
+    if (modalState.chartObj) {{
+      const c = document.getElementById('modal-chart-canvas');
+      if (c && c.clientWidth > 0) {{
+        modalState.chartObj.chart.resize(c.clientWidth, window.innerWidth <= 600 ? 320 : 480);
+      }}
+    }}
+  }});
 </script>
 </body>
 </html>"""
