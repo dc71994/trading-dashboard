@@ -121,6 +121,7 @@ AILIMITED.NS,Transportation,Other Transportation
 AIMTRON.NS,Electronic Technology,Electronic Components
 AIRAN.NS,Technology Services,Information Technology Services
 AIROLAM.NS,Non-Energy Minerals,Forest Products
+AIRPRO.NS,Electronic Technology,Telecommunications Equipment
 AISL.NS,Commercial Services,Personnel Services
 AJANTPHARM.NS,Health Technology,Pharmaceuticals: Major
 AJAXENGG.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
@@ -239,7 +240,6 @@ ARIHANTACA.NS,Commercial Services,Miscellaneous Commercial Services
 ARIHANTCAP.NS,Finance,Investment Banks/Brokers
 ARIHANTSUP.NS,Finance,Real Estate Development
 ARIS.NS,Technology Services,Packaged Software
-ARISTO.NS,Process Industries,Chemicals: Agricultural
 ARKADE.NS,Consumer Durables,Homebuilding
 ARMANFIN.NS,Finance,Finance/Rental/Leasing
 ARMEE.NS,Technology Services,Information Technology Services
@@ -789,7 +789,6 @@ DREAMFOLKS.NS,Transportation,Other Transportation
 DREDGECORP.NS,Transportation,Marine Shipping
 DRONE.NS,Electronic Technology,Aerospace & Defense
 DRREDDY.NS,Health Technology,Pharmaceuticals: Major
-DRSDILIP.NS,Transportation,Trucking
 DSFCL.NS,Process Industries,Chemicals: Major Diversified
 DSKULKARNI.NS,Finance,Real Estate Development
 DSSL.NS,Technology Services,Information Technology Services
@@ -1673,7 +1672,6 @@ MADRASFERT.NS,Process Industries,Chemicals: Agricultural
 MAFATIND.NS,Process Industries,Textiles
 MAGADSUGAR.NS,Process Industries,Agricultural Commodities/Milling
 MAGNUM.NS,Process Industries,Pulp & Paper
-MAGSON.NS,Retail Trade,Food Retail
 MAHABANK.NS,Finance,Major Banks
 MAHACOAL.NS,Energy Minerals,Coal
 MAHAPEXLTD.NS,Finance,Finance/Rental/Leasing
@@ -3044,6 +3042,7 @@ VARDHACRLC.NS,Consumer Non-Durables,Apparel/Footwear
 VARDMNPOLY.NS,Process Industries,Textiles
 VARMORA.NS,Producer Manufacturing,Building Products
 VARROC.NS,Producer Manufacturing,Auto Parts: OEM
+VASA.NS,Process Industries,Textiles
 VASCONEQ.NS,Industrial Services,Engineering & Construction
 VASUPRADA.NS,Consumer Non-Durables,Food: Specialty/Candy
 VASWANI.NS,Non-Energy Minerals,Steel
@@ -3158,7 +3157,6 @@ WAKEFIT.NS,Retail Trade,Specialty Stores
 WALCHANNAG.NS,Producer Manufacturing,Industrial Machinery
 WALPAR.NS,Health Technology,Pharmaceuticals: Other
 WANBURY.NS,Health Technology,Pharmaceuticals: Major
-WARDINMOBI.NS,Finance,Real Estate Development
 WATERBASE.NS,Process Industries,Agricultural Commodities/Milling
 WATRANA.NS,Finance,Finance/Rental/Leasing
 WCIL.NS,Transportation,Air Freight/Couriers
