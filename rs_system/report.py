@@ -4,10 +4,11 @@ Produces CSV exports and an interactive HTML dashboard.
 """
 
 import os
+import re
 import json
 import pandas as pd
 from datetime import datetime
-from .config import OUTPUT_DIR, SITE_DIR, HISTORY_DIR, TOP_INDUSTRIES_COUNT, TOP_STOCKS_DISPLAY
+from .config import OUTPUT_DIR, SITE_DIR, HISTORY_DIR, TOP_INDUSTRIES_COUNT, TOP_STOCKS_DISPLAY, REGIME_INDEX_NAMES
 
 
 def ensure_output_dir():
@@ -119,12 +120,15 @@ def get_copy_html(ticker_clean: str) -> str:
     </div>"""
 
 
-def _card_actions_html(tab_key: str, ticker_clean: str) -> str:
+def _card_actions_html(tab_key: str, ticker_clean: str, show_tv: bool = True) -> str:
     """Returns compact TradingView + Expand chart actions for a chart card header."""
-    return f"""<div class="card-header-actions">
-        <a class="icon-action-btn" href="https://www.tradingview.com/chart/?symbol=NSE:{ticker_clean}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="Open {ticker_clean} in TradingView" aria-label="Open {ticker_clean} in TradingView">
+    tv_html = ""
+    if show_tv:
+        tv_html = f"""<a class="icon-action-btn" href="https://www.tradingview.com/chart/?symbol=NSE:{ticker_clean}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="Open {ticker_clean} in TradingView" aria-label="Open {ticker_clean} in TradingView">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-        </a>
+        </a>"""
+    return f"""<div class="card-header-actions">
+        {tv_html}
         <button class="icon-action-btn" onclick="event.stopPropagation(); openChartModal('{tab_key}', '{ticker_clean}')" title="Expand chart" aria-label="Expand {ticker_clean} chart">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
         </button>
@@ -199,10 +203,18 @@ def generate_dashboard(
     first_consol_df: pd.DataFrame = None,
     power_base_df: pd.DataFrame = None,
     prices: dict = None,
+    index_ohlcv: dict = None,
+    output_dir: str = None,
+    site_dir: str = None,
 ) -> str:
-    ensure_output_dir()
+    out_dir = output_dir or OUTPUT_DIR
+    target_site_dir = site_dir or SITE_DIR
+    os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(target_site_dir, exist_ok=True)
+    if target_site_dir == SITE_DIR:
+        open(os.path.join(SITE_DIR, ".nojekyll"), "a").close()
     date_stamp = get_date_stamp()
-    path = os.path.join(OUTPUT_DIR, f"RS_Dashboard_{date_stamp}.html")
+    path = os.path.join(out_dir, f"RS_Dashboard_{date_stamp}.html")
 
     # ── History Data for Chart.js ──
     history_json = "[]"
@@ -232,62 +244,155 @@ def generate_dashboard(
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
             candidate_tickers.update(df_cand['Ticker'].dropna().tolist())
 
+    def _df_to_bars(df_raw):
+        df_p = df_raw.dropna(subset=['Close']).copy()
+        if isinstance(df_p.columns, pd.MultiIndex):
+            df_p.columns = [c[0] for c in df_p.columns]
+        if len(df_p) < 10:
+            return []
+        recent = df_p.tail(250)
+        close_s = df_p['Close']
+        ema10_s = close_s.ewm(span=10, adjust=False).mean()
+        ema20_s = close_s.ewm(span=20, adjust=False).mean()
+        sma50_s = close_s.rolling(window=50).mean()
+        sma200_s = close_s.rolling(window=200).mean()
+        vol_s = df_p['Volume'] if 'Volume' in df_p.columns else pd.Series(0.0, index=df_p.index)
+        vol50_s = vol_s.rolling(window=50).mean()
+        bars_out = []
+        for idx, row in recent.iterrows():
+            d_str = idx.strftime('%Y-%m-%d') if hasattr(idx, 'strftime') else str(idx)[:10]
+            c_val = float(row.get('Close', 0))
+            o_val = float(row.get('Open', c_val))
+            h_val = float(row.get('High', max(c_val, o_val)))
+            l_val = float(row.get('Low', min(c_val, o_val)))
+            v_val = float(row.get('Volume', 0) or 0)
+            e10 = float(ema10_s.loc[idx]) if idx in ema10_s and not pd.isna(ema10_s.loc[idx]) else None
+            e20 = float(ema20_s.loc[idx]) if idx in ema20_s and not pd.isna(ema20_s.loc[idx]) else None
+            s50 = float(sma50_s.loc[idx]) if idx in sma50_s and not pd.isna(sma50_s.loc[idx]) else None
+            s200 = float(sma200_s.loc[idx]) if idx in sma200_s and not pd.isna(sma200_s.loc[idx]) else None
+            v50 = float(vol50_s.loc[idx]) if idx in vol50_s and not pd.isna(vol50_s.loc[idx]) else None
+            bars_out.append({
+                'time': d_str, 'open': round(o_val, 2), 'high': round(h_val, 2),
+                'low': round(l_val, 2), 'close': round(c_val, 2), 'volume': round(v_val, 0),
+                'ema10': round(e10, 2) if e10 else None,
+                'ema20': round(e20, 2) if e20 else None,
+                'sma50': round(s50, 2) if s50 else None,
+                'sma200': round(s200, 2) if s200 else None,
+                'vol50': round(v50, 0) if v50 else None,
+            })
+        return bars_out
+
     candles_data = {}
     if prices is not None:
         for t in candidate_tickers:
             if t in prices and prices[t] is not None and not prices[t].empty:
-                df_p = prices[t].dropna(subset=['Close']).copy()
-                if isinstance(df_p.columns, pd.MultiIndex):
-                    df_p.columns = [c[0] for c in df_p.columns]
-                if len(df_p) >= 10:
-                    recent = df_p.tail(250)
-                    close_s = df_p['Close']
-                    ema10_s = close_s.ewm(span=10, adjust=False).mean()
-                    ema20_s = close_s.ewm(span=20, adjust=False).mean()
-                    sma50_s = close_s.rolling(window=50).mean()
-                    sma200_s = close_s.rolling(window=200).mean()
-                    vol50_s = df_p['Volume'].rolling(window=50).mean()
-
-                    bars = []
-                    for idx, row in recent.iterrows():
-                        d_str = idx.strftime('%Y-%m-%d') if hasattr(idx, 'strftime') else str(idx)[:10]
-                        c_val = float(row.get('Close', 0))
-                        o_val = float(row.get('Open', c_val))
-                        h_val = float(row.get('High', max(c_val, o_val)))
-                        l_val = float(row.get('Low', min(c_val, o_val)))
-                        v_val = float(row.get('Volume', 0))
-                        
-                        e10 = float(ema10_s.loc[idx]) if idx in ema10_s and not pd.isna(ema10_s.loc[idx]) else None
-                        e20 = float(ema20_s.loc[idx]) if idx in ema20_s and not pd.isna(ema20_s.loc[idx]) else None
-                        s50 = float(sma50_s.loc[idx]) if idx in sma50_s and not pd.isna(sma50_s.loc[idx]) else None
-                        s200 = float(sma200_s.loc[idx]) if idx in sma200_s and not pd.isna(sma200_s.loc[idx]) else None
-                        v50 = float(vol50_s.loc[idx]) if idx in vol50_s and not pd.isna(vol50_s.loc[idx]) else None
-
-                        bars.append({
-                            'time': d_str, 'open': round(o_val, 2), 'high': round(h_val, 2),
-                            'low': round(l_val, 2), 'close': round(c_val, 2), 'volume': round(v_val, 0),
-                            'ema10': round(e10, 2) if e10 else None,
-                            'ema20': round(e20, 2) if e20 else None,
-                            'sma50': round(s50, 2) if s50 else None,
-                            'sma200': round(s200, 2) if s200 else None,
-                            'vol50': round(v50, 0) if v50 else None,
-                        })
+                bars = _df_to_bars(prices[t])
+                if bars:
                     candles_data[t.replace('.NS', '')] = bars
+
+    # Extract NSE Sector/Thematic/Broad Index candlesticks & Market-Cap Regime chart data
+    regime_payload = {"dates": [], "series": []}
+    if index_ohlcv:
+        for sec_name, df_idx in index_ohlcv.items():
+            if df_idx is not None and not df_idx.empty:
+                sec_key = "SEC_" + re.sub(r'[^A-Za-z0-9]+', '_', sec_name).strip('_').upper()
+                bars = _df_to_bars(df_idx)
+                if bars:
+                    candles_data[sec_key] = bars
+
+        # Normalized 6M Regime curves (Nifty 50 vs Midcap 150 vs Smallcap 250 vs Microcap 250 vs Momentum 50)
+        if "Nifty 50" in index_ohlcv and not index_ohlcv["Nifty 50"].empty:
+            base_dates = [d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d)[:10] for d in index_ohlcv["Nifty 50"].tail(126).index]
+            regime_payload["dates"] = base_dates
+            for r_name in REGIME_INDEX_NAMES:
+                r_df = index_ohlcv.get(r_name)
+                if r_df is None or r_df.empty:
+                    continue
+                date_map = {
+                    (d.strftime('%Y-%m-%d') if hasattr(d, 'strftime') else str(d)[:10]): float(v)
+                    for d, v in r_df['Close'].items() if pd.notna(v) and float(v) > 0
+                }
+                raw_vals = [date_map.get(dt) for dt in base_dates]
+                first_valid = next((v for v in raw_vals if v is not None), None)
+                if first_valid:
+                    norm_vals = [round((v / first_valid) * 100.0, 2) if v is not None else None for v in raw_vals]
+                    regime_payload["series"].append({"label": r_name, "data": norm_vals})
+
+    regime_json = json.dumps(regime_payload)
+
+    # Sector Advances/Declines breadth payload for bar chart
+    sec_breadth_rows = []
+    if sector_rs is not None and not sector_rs.empty and 'Advances' in sector_rs.columns:
+        sec_sub = sector_rs[sector_rs['Category'].isin(['Sectoral', 'Thematic'])].copy() if 'Category' in sector_rs.columns else sector_rs.copy()
+        sec_sub = sec_sub[sec_sub['Advances'].notna() & sec_sub['Declines'].notna()].head(24)
+        for _, r in sec_sub.iterrows():
+            sec_breadth_rows.append({
+                'name': r['Sector_Index'].replace('Nifty ', ''),
+                'adv': int(r['Advances']),
+                'dec': int(r['Declines']),
+                'comp': round(float(r.get('Composite_RS', 0)), 1),
+            })
+    sector_breadth_json = json.dumps(sec_breadth_rows)
     candles_json = json.dumps(candles_data)
 
-
-    # ── Build sector index heatmap rows ──
+    # ── Build sector index table rows & Chart Grid cards ──
     sector_rows = ""
-    for _, row in sector_rs.iterrows():
-        sector_rows += f"""
-        <tr>
-            <td class="sticky-col">{row.get('Sector_Index', '—')}</td>
-            <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('Return_6M', 0), True)}">{_format_num(row.get('Return_6M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('RS_Spread_6M', 0), True)}">{_format_num(row.get('RS_Spread_6M', 0))}%</td>
-            <td style="color:{_rs_color(row.get('Composite_RS', 0) * 100 if abs(row.get('Composite_RS', 0)) < 5 else row.get('Composite_RS', 0), True)}">{_format_num(row.get('Composite_RS', 0))}%</td>
-        </tr>"""
+    sector_cards = ""
+    sector_count = len(sector_rs) if sector_rs is not None else 0
+    if sector_rs is not None:
+        for i, (_, row) in enumerate(sector_rs.iterrows()):
+            sec_name = str(row.get('Sector_Index', '—'))
+            sec_key = "SEC_" + re.sub(r'[^A-Za-z0-9]+', '_', sec_name).strip('_').upper()
+            cat_name = str(row.get('Category', 'Sectoral') or 'Sectoral')
+            comp_rs = float(row.get('Composite_RS', 0) or 0)
+            pct_high = float(row.get('Pct_From_High', 0) or 0)
+            max_dd = float(row.get('Max_Base_DD', 0) or 0)
+            cur_p = float(row.get('Current_Price', 0) or 0)
+            r1w = float(row.get('Return_1W', 0) or 0)
+            r1m = float(row.get('Return_1M', 0) or 0)
+            r3m = float(row.get('Return_3M', 0) or 0)
+            r6m = float(row.get('Return_6M', 0) or 0)
+            adv = row.get('Advances')
+            dec = row.get('Declines')
+            adv_dec_html = "—"
+            adv_dec_meta = ""
+            if pd.notna(adv) and pd.notna(dec):
+                adv_i, dec_i = int(adv), int(dec)
+                adv_col = "#00e676" if adv_i >= dec_i else "#ef5350"
+                adv_dec_html = f'<span class="mono" style="color:{adv_col};">{adv_i}</span> / <span class="mono" style="color:var(--text-muted);">{dec_i}</span>'
+                adv_dec_meta = f'<span>A/D <strong style="color:{adv_col};">{adv_i}/{dec_i}</strong></span>'
+
+            sector_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{cat_name}" data-rs="{comp_rs:.2f}" data-ticker="{sec_key}">
+                <td class="rank-cell">{int(row.get('Rank', i + 1))}</td>
+                <td class="sticky-col">{sec_name}</td>
+                <td><span class="stat-pill">{cat_name}</span></td>
+                <td class="num-cell">{adv_dec_html}</td>
+                <td class="num-cell" style="color:{_rs_color(r1w, True)}">{_format_num(r1w)}%</td>
+                <td class="num-cell" style="color:{_rs_color(r1m, True)}">{_format_num(r1m)}%</td>
+                <td class="num-cell" style="color:{_rs_color(r3m, True)}">{_format_num(r3m)}%</td>
+                <td class="num-cell" style="color:{_rs_color(r6m, True)}">{_format_num(r6m)}%</td>
+                <td class="num-cell" style="color:{_rs_color(row.get('RS_Spread_6M', 0), True)}">{_format_num(row.get('RS_Spread_6M', 0))}%</td>
+                <td class="rs-cell num-cell" style="color:{_rs_color(comp_rs, True)}">{_format_num(comp_rs)}%</td>
+            </tr>"""
+
+            if sec_key in candles_data:
+                comp_col = "#00e676" if comp_rs >= 0 else "#ef5350"
+                comp_sign = "+" if comp_rs >= 0 else ""
+                sector_cards += f"""
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{comp_rs:.2f}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{max_dd:.2f}" data-industry="{cat_name}" data-ticker="{sec_key}">
+                <div class="chart-card-header">
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            <span class="mono ticker-sym">{sec_name}</span>
+                            <span class="chart-card-rs" style="color:{comp_col};">{comp_sign}{comp_rs:.1f}%</span>
+                        </div>
+                        {_card_actions_html('sectors', sec_key, show_tv=False)}
+                    </div>
+                    <div class="chart-card-meta"><span>{cur_p:,.0f}</span><span>{cat_name}</span>{adv_dec_meta}<span>1M <strong style="color:{_rs_color(r1m, True)}">{_format_num(r1m)}%</strong></span></div>
+                </div>
+                <div class="chart-card-canvas" id="chart-sectors-{sec_key}"></div>
+            </div>"""
 
     # ── Build industry leaderboard rows ──
     industry_rows = ""
@@ -1667,7 +1772,7 @@ def generate_dashboard(
     <!-- Single-Line Horizontal Scrollable Pill Tabs with Live Counts -->
     <div class="tab-bar" role="tablist" aria-label="Scanner tabs">
       <button class="tab-btn active" data-tab="trend" onclick="showTab('trend', this)">Industry Trend</button>
-      <button class="tab-btn" data-tab="sectors" onclick="showTab('sectors', this)">Sectors</button>
+      <button class="tab-btn" data-tab="sectors" onclick="showTab('sectors', this)">Sectors &amp; Themes <span class="tab-count">{sector_count}</span></button>
       <button class="tab-btn" data-tab="industries" onclick="showTab('industries', this)">Top Industries <span class="tab-count">{TOP_INDUSTRIES_COUNT}</span></button>
       <span class="tab-group-sep"></span>
       <button class="tab-btn" data-tab="stocks" onclick="showTab('stocks', this)">Top Stocks <span class="tab-count">{stock_count}</span></button>
@@ -1780,33 +1885,71 @@ def generate_dashboard(
         <canvas id="sectorChart"></canvas>
       </div>
     </div>
+
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">03</span>
+            <span class="section-title">Market-Cap &amp; Factor Regime (6M Normalized · Start = 100)</span>
+          </div>
+        </div>
+      </div>
+      <div class="chart-container" style="height:420px;">
+        <canvas id="regimeChart"></canvas>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">04</span>
+            <span class="section-title">NSE Sector &amp; Thematic Breadth (Advances vs Declines)</span>
+          </div>
+        </div>
+      </div>
+      <div class="chart-container" style="height:460px;">
+        <canvas id="sectorBreadthChart"></canvas>
+      </div>
+    </div>
   </div>
 
-  <!-- Tab: Sector Index RS -->
+  <!-- Tab: Sector & Thematic Index RS -->
   <div id="tab-sectors" class="tab-panel">
     <div class="section">
       <div class="panel-header-card">
         <div class="title-band">
           <div class="title-band-left">
             <span class="section-num">01</span>
-            <span class="section-title">Sectoral Index Relative Strength vs Nifty 50</span>
+            <span class="section-title">NSE Sectoral, Thematic &amp; Market-Cap Indices vs Nifty 50</span>
+            <span class="count-pill" id="count-badge-sectors">{sector_count}</span>
           </div>
         </div>
+        {_grid_toolbar_html('sectors')}
+        <div class="chips-band" id="chips-sectors"></div>
       </div>
-      <div class="table-wrap">
-        <table id="table-sectors">
+      <div class="table-wrap" id="view-table-sectors">
+        <table id="table-sectors" class="sticky-first-two">
           <thead>
             <tr>
-              <th>Sector Index</th>
-              <th>1M Return</th>
-              <th>3M Return</th>
-              <th>6M Return</th>
+              <th>#</th>
+              <th>Sector / Index</th>
+              <th>Category</th>
+              <th>Adv / Dec</th>
+              <th>1W</th>
+              <th>1M</th>
+              <th>3M</th>
+              <th>6M</th>
               <th>RS Spread (6M)</th>
               <th>Composite RS</th>
             </tr>
           </thead>
           <tbody>{sector_rows}</tbody>
         </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-sectors" style="display:none;">
+        {sector_cards}
       </div>
     </div>
   </div>
@@ -2545,7 +2688,7 @@ def generate_dashboard(
     rows.forEach(row => {{
       const baseDepth = parseFloat(row.getAttribute('data-base-depth'));
       const ind = (row.getAttribute('data-industry') || '');
-      const ticker = (row.getAttribute('data-ticker') || '').toLowerCase();
+      const ticker = (row.getAttribute('data-ticker') || '').toLowerCase().replace(/_/g, ' ');
       const depthOk = (maxDepth === null || isNaN(baseDepth) || baseDepth >= maxDepth);
       const indOk = (selectedInd === 'ALL' || ind === selectedInd);
       const qOk = (!q || ticker.includes(q) || ind.toLowerCase().includes(q));
@@ -2559,7 +2702,7 @@ def generate_dashboard(
       cards.forEach(card => {{
         const baseDepth = parseFloat(card.getAttribute('data-base-depth'));
         const ind = (card.getAttribute('data-industry') || '');
-        const ticker = (card.getAttribute('data-ticker') || '').toLowerCase();
+        const ticker = (card.getAttribute('data-ticker') || '').toLowerCase().replace(/_/g, ' ');
         const depthOk = (maxDepth === null || isNaN(baseDepth) || baseDepth >= maxDepth);
         const indOk = (selectedInd === 'ALL' || ind === selectedInd);
         const qOk = (!q || ticker.includes(q) || ind.toLowerCase().includes(q));
@@ -2579,7 +2722,7 @@ def generate_dashboard(
 
   // Run on load (sync chips + filters + restore active tab)
   setTimeout(() => {{
-    ['stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
       buildIndustryChips(k);
       applyTabFilters(k);
     }});
@@ -2904,10 +3047,65 @@ def generate_dashboard(
       }});
   }}
 
+  // ── Market-Cap & Factor Regime Chart (Normalized 6M) ──
+  const regimeData = {regime_json};
+  if (regimeData && regimeData.dates && regimeData.dates.length > 0 && document.getElementById('regimeChart')) {{
+      const regimeColors = ['#9499ad', '#38bdf8', '#00e676', '#ff9100', '#ab47bc'];
+      const regimeOpts = getChartOptions('Normalized (Start = 100)');
+      new Chart(document.getElementById('regimeChart'), {{
+          type: 'line',
+          data: {{
+              labels: regimeData.dates,
+              datasets: regimeData.series.map((s, i) => ({{
+                  label: s.label,
+                  data: s.data,
+                  borderColor: regimeColors[i % regimeColors.length],
+                  backgroundColor: 'transparent',
+                  borderWidth: s.label === 'Nifty 50' ? 2.5 : 2,
+                  borderDash: s.label === 'Nifty 50' ? [5, 4] : [],
+                  pointRadius: 0,
+                  pointHoverRadius: 4,
+                  spanGaps: true,
+                  tension: 0.2
+              }}))
+          }},
+          options: regimeOpts
+      }});
+  }}
+
+  // ── Sectoral & Thematic Breadth (Advances vs Declines) ──
+  const sectorBreadthData = {sector_breadth_json};
+  if (sectorBreadthData && sectorBreadthData.length > 0 && document.getElementById('sectorBreadthChart')) {{
+      const sbOpts = getChartOptions('Constituents');
+      sbOpts.scales.x.stacked = true;
+      sbOpts.scales.y.stacked = true;
+      new Chart(document.getElementById('sectorBreadthChart'), {{
+          type: 'bar',
+          data: {{
+              labels: sectorBreadthData.map(r => r.name),
+              datasets: [
+                  {{
+                      label: 'Advances',
+                      data: sectorBreadthData.map(r => r.adv),
+                      backgroundColor: 'rgba(0, 230, 118, 0.75)',
+                      borderRadius: 3
+                  }},
+                  {{
+                      label: 'Declines',
+                      data: sectorBreadthData.map(r => -r.dec),
+                      backgroundColor: 'rgba(239, 83, 80, 0.72)',
+                      borderRadius: 3
+                  }}
+              ]
+          }},
+          options: sbOpts
+      }});
+  }}
+
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
   const chartsCreated = {{}};
-  const allGridTabs = ['stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
+  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;
@@ -3272,6 +3470,7 @@ def generate_dashboard(
       .sort((a, b) => (parseInt(a.style.order || '0', 10)) - (parseInt(b.style.order || '0', 10)))
       .map(c => ({{
         ticker: c.getAttribute('data-ticker'),
+        label: c.querySelector('.ticker-sym')?.textContent?.trim() || c.getAttribute('data-ticker'),
         rs: c.getAttribute('data-rs') || '',
         metaHtml: c.querySelector('.chart-card-meta')?.innerHTML || ''
       }}));
@@ -3286,12 +3485,16 @@ def generate_dashboard(
 
     modalState.tabKey = tabKey;
     modalState.ticker = ticker;
-    const item = getVisibleTabTickers(tabKey).find(x => x.ticker === ticker) || {{ ticker, rs: '', metaHtml: '' }};
+    const item = getVisibleTabTickers(tabKey).find(x => x.ticker === ticker) || {{ ticker, label: ticker, rs: '', metaHtml: '' }};
+    const badgeTxt = item.rs ? (tabKey === 'sectors' ? `${{parseFloat(item.rs) >= 0 ? '+' : ''}}${{parseFloat(item.rs).toFixed(1)}}%` : `RS ${{item.rs}}`) : '';
 
-    titleEl.innerHTML = `<span class="mono" style="font-size:16px; font-weight:700;">${{ticker}}</span>` +
-      (item.rs ? `<span class="chart-card-rs">RS ${{item.rs}}</span>` : '') +
+    titleEl.innerHTML = `<span class="mono" style="font-size:16px; font-weight:700;">${{item.label}}</span>` +
+      (badgeTxt ? `<span class="chart-card-rs">${{badgeTxt}}</span>` : '') +
       `<span class="chart-card-meta">${{item.metaHtml}}</span>`;
-    if (tvLink) tvLink.href = `https://www.tradingview.com/chart/?symbol=NSE:${{ticker}}`;
+    if (tvLink) {{
+      tvLink.style.display = tabKey === 'sectors' ? 'none' : 'inline-flex';
+      tvLink.href = `https://www.tradingview.com/chart/?symbol=NSE:${{ticker}}`;
+    }}
 
     modal.classList.add('open');
     if (modalState.chartObj) {{
@@ -3358,8 +3561,8 @@ def generate_dashboard(
     with open(path, "w", encoding="utf-8") as f:
         f.write(html)
 
-    # Also save to the docs folder as index.html for GitHub Pages
-    site_path = os.path.join(SITE_DIR, "index.html")
+    # Save index.html to target site dir (docs/ for live, staging/ for staging)
+    site_path = os.path.join(target_site_dir, "index.html")
     with open(site_path, "w", encoding="utf-8") as f:
         f.write(html)
 

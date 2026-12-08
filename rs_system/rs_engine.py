@@ -479,26 +479,36 @@ def calculate_industry_rs(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.
     return ind_df
 
 
-def calculate_sector_index_rs(sector_prices: dict, benchmark: pd.Series) -> pd.DataFrame:
+def calculate_sector_index_rs(
+    sector_prices: dict,
+    benchmark: pd.Series,
+    index_meta: dict = None,
+    index_ohlcv: dict = None,
+) -> pd.DataFrame:
     """
-    Direct RS comparison of NSE sectoral indices vs Nifty 50.
+    Direct RS comparison of NSE sectoral, thematic, and broad indices vs Nifty 50.
     
     Args:
         sector_prices: dict of {index_name: close_series}
         benchmark: pd.Series of Nifty 50 Close
+        index_meta: optional dict of {index_name: {Category, Advances, Declines, ...}}
+        index_ohlcv: optional dict of {index_name: OHLCV DataFrame}
         
     Returns:
-        pd.DataFrame with sectoral index rankings based on relative strength vs benchmark.
+        pd.DataFrame with index rankings based on relative strength vs benchmark.
     """
+    cols_empty = [
+        'Rank', 'Sector_Index', 'Category', 'Current_Price', 'Pct_From_High',
+        'Max_Base_DD', 'Return_1W', 'Return_1M', 'Return_3M', 'Return_6M',
+        'RS_Spread_1M', 'RS_Spread_3M', 'RS_Spread_6M', 'Composite_RS',
+        'Advances', 'Declines',
+    ]
     if benchmark.empty:
-        return pd.DataFrame(columns=[
-            'Rank', 'Sector_Index', 'Return_1M', 'Return_3M', 'Return_6M',
-            'RS_Spread_1M', 'RS_Spread_3M', 'RS_Spread_6M', 'Composite_RS'
-        ])
+        return pd.DataFrame(columns=cols_empty)
         
     def get_returns(series):
         if series.empty:
-            return pd.Series({'1M': 0.0, '3M': 0.0, '6M': 0.0})
+            return pd.Series({'1W': 0.0, '1M': 0.0, '3M': 0.0, '6M': 0.0})
         current = series.iloc[-1]
         
         def r(days):
@@ -511,7 +521,7 @@ def calculate_sector_index_rs(sector_prices: dict, benchmark: pd.Series) -> pd.D
             if past == 0 or pd.isna(past): return 0.0
             return (current / past) - 1.0
             
-        return pd.Series({'1M': r(21), '3M': r(63), '6M': r(126)})
+        return pd.Series({'1W': r(5), '1M': r(21), '3M': r(63), '6M': r(126)})
         
     bm_ret = get_returns(benchmark)
     
@@ -521,37 +531,45 @@ def calculate_sector_index_rs(sector_prices: dict, benchmark: pd.Series) -> pd.D
             continue
             
         sec_ret = get_returns(series)
-        
-        # Calculate Outperformance Spread vs Benchmark (%)
         spread_1m = (sec_ret['1M'] - bm_ret['1M']) * 100
         spread_3m = (sec_ret['3M'] - bm_ret['3M']) * 100
         spread_6m = (sec_ret['6M'] - bm_ret['6M']) * 100
-        
-        # Sector Composite RS
         comp_rs = 0.40 * spread_6m + 0.35 * spread_3m + 0.25 * spread_1m
-        
+
+        current_val = float(series.iloc[-1])
+        high_52w = float(series.max())
+        pct_from_high = ((current_val / high_52w) - 1.0) * 100.0 if high_52w > 0 else 0.0
+
+        recent_90 = series.tail(90)
+        peak_90 = float(recent_90.max())
+        low_after_peak = float(recent_90.loc[recent_90.idxmax():].min()) if len(recent_90) > 0 else current_val
+        base_dd = ((low_after_peak / peak_90) - 1.0) * 100.0 if peak_90 > 0 else 0.0
+
+        meta = (index_meta or {}).get(sec, {})
         res.append({
             'Sector_Index': sec,
+            'Category': meta.get('Category', 'Sectoral'),
+            'Current_Price': current_val,
+            'Pct_From_High': pct_from_high,
+            'Max_Base_DD': base_dd,
+            'Return_1W': sec_ret['1W'] * 100,
             'Return_1M': sec_ret['1M'] * 100,
             'Return_3M': sec_ret['3M'] * 100,
             'Return_6M': sec_ret['6M'] * 100,
             'RS_Spread_1M': spread_1m,
             'RS_Spread_3M': spread_3m,
             'RS_Spread_6M': spread_6m,
-            'Composite_RS': comp_rs
+            'Composite_RS': comp_rs,
+            'Advances': meta.get('Advances'),
+            'Declines': meta.get('Declines'),
         })
         
     df = pd.DataFrame(res)
-    
     if df.empty:
-        return pd.DataFrame(columns=[
-            'Rank', 'Sector_Index', 'Return_1M', 'Return_3M', 'Return_6M',
-            'RS_Spread_1M', 'RS_Spread_3M', 'RS_Spread_6M', 'Composite_RS'
-        ])
+        return pd.DataFrame(columns=cols_empty)
         
     df = df.sort_values(by='Composite_RS', ascending=False).reset_index(drop=True)
     df.insert(0, 'Rank', df.index + 1)
-    
     return df
 
 

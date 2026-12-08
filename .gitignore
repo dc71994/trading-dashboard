@@ -1,0 +1,6 @@
+cache/*.pkl
+cache/*.tmp
+staging/
+__pycache__/
+*.pyc
+.DS_Store

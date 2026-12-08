@@ -100,6 +100,82 @@ OUTPUT_DIR = os.path.join(PROJECT_ROOT, "output")
 SITE_DIR = os.path.join(PROJECT_ROOT, "docs")  # GitHub Pages serves from /docs
 HISTORY_DIR = os.path.join(PROJECT_ROOT, "history")
 
+# Staging paths (isolated from live docs/output/history until promoted)
+STAGING_DIR = os.path.join(PROJECT_ROOT, "staging")
+STAGING_OUTPUT_DIR = os.path.join(STAGING_DIR, "output")
+STAGING_HISTORY_DIR = os.path.join(STAGING_DIR, "history")
+
+OHLCV_CACHE_FILE = os.path.join(CACHE_DIR, "ohlcv_store.pkl")
+NSE_INDEX_CACHE_FILE = os.path.join(CACHE_DIR, "nse_indices_store.pkl")
+CACHE_MAX_BARS = 280        # Keep trailing ~13 months per symbol
+
+# Curated NSE Indices pulled cleanly from official NSE ind_close_all daily archives
+NSE_TRACKED_INDICES = {
+    # Broad Market Cap
+    "Nifty 50": "Broad Market",
+    "Nifty Next 50": "Broad Market",
+    "Nifty 500": "Broad Market",
+    "Nifty Midcap 150": "Broad Market",
+    "NIFTY Midcap 100": "Broad Market",
+    "Nifty Smallcap 250": "Broad Market",
+    "NIFTY Smallcap 100": "Broad Market",
+    "Nifty Microcap 250": "Broad Market",
+    # Core Sectoral
+    "Nifty Auto": "Sectoral",
+    "Nifty Bank": "Sectoral",
+    "Nifty Energy": "Sectoral",
+    "Nifty Financial Services": "Sectoral",
+    "Nifty FMCG": "Sectoral",
+    "Nifty IT": "Sectoral",
+    "Nifty Media": "Sectoral",
+    "Nifty Metal": "Sectoral",
+    "Nifty Pharma": "Sectoral",
+    "Nifty PSU Bank": "Sectoral",
+    "Nifty Private Bank": "Sectoral",
+    "Nifty Realty": "Sectoral",
+    "Nifty Oil & Gas": "Sectoral",
+    "Nifty Healthcare Index": "Sectoral",
+    "Nifty Consumer Durables": "Sectoral",
+    "Nifty Chemicals": "Sectoral",
+    # Thematic & Sub-Sectors
+    "Nifty India Defence": "Thematic",
+    "Nifty Capital Markets": "Thematic",
+    "Nifty India Railways PSU": "Thematic",
+    "Nifty Capital Goods": "Thematic",
+    "Nifty Power": "Thematic",
+    "Nifty Cement": "Thematic",
+    "Nifty Construction": "Thematic",
+    "Nifty Hospitals": "Thematic",
+    "Nifty Insurance": "Thematic",
+    "Nifty Telecommunications": "Thematic",
+    "Nifty EV & New Age Automotive": "Thematic",
+    "Nifty India Tourism": "Thematic",
+    "Nifty IPO": "Thematic",
+    "Nifty India Digital": "Thematic",
+    "Nifty India Manufacturing": "Thematic",
+    "Nifty Infrastructure": "Thematic",
+    "Nifty Commodities": "Thematic",
+    "Nifty PSE": "Thematic",
+    "Nifty MNC": "Thematic",
+    "Nifty India Consumption": "Thematic",
+    "Nifty Housing": "Thematic",
+    "Nifty Sugar & Ethanol": "Thematic",
+    "Nifty AI Catalysts": "Thematic",
+    # Factor / Style
+    "Nifty500 Momentum 50": "Factor",
+    "Nifty Midcap150 Momentum 50": "Factor",
+    "Nifty Smallcap250 Momentum Quality 100": "Factor",
+    "Nifty200 Alpha 30": "Factor",
+}
+
+REGIME_INDEX_NAMES = [
+    "Nifty 50",
+    "Nifty Midcap 150",
+    "Nifty Smallcap 250",
+    "Nifty Microcap 250",
+    "Nifty500 Momentum 50",
+]
+
 INDUSTRY_MAP_CACHE = os.path.join(CACHE_DIR, "industry_map.csv")
 INDUSTRY_HISTORY_FILE = os.path.join(HISTORY_DIR, "industry_rs_history.csv")
 INDUSTRY_MAP_TTL_DAYS = 7   # Refresh industry mapping weekly

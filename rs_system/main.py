@@ -18,7 +18,15 @@ from datetime import datetime
 import pandas as pd
 
 from . import config
-from .data_fetcher import fetch_universe, fetch_prices, fetch_benchmark, fetch_sectoral_indices, backfill_missing_latest_bars
+from .data_fetcher import (
+    fetch_universe,
+    fetch_prices,
+    fetch_prices_cached,
+    fetch_benchmark,
+    fetch_sectoral_indices,
+    fetch_nse_indices_cached,
+    backfill_missing_latest_bars,
+)
 from .rs_engine import (
     calculate_stock_rs,
     calculate_industry_rs,
@@ -81,9 +89,30 @@ def main():
         "--dry-run", action="store_true",
         help="Only fetch universe, skip price downloads (for testing connectivity)"
     )
+    parser.add_argument(
+        "--staging", action="store_true",
+        help="Run using local OHLCV + NSE Index caches and write outputs to staging/ without touching live docs/ or output/"
+    )
+    parser.add_argument(
+        "--force-refresh", action="store_true",
+        help="Force full yfinance cache rebuild when running with --staging or cache mode"
+    )
+    parser.add_argument(
+        "--legacy-yfinance", action="store_true",
+        help="Bypass local OHLCV cache and download full 1y yfinance batches directly"
+    )
     args = parser.parse_args()
 
+    out_dir = config.STAGING_OUTPUT_DIR if args.staging else config.OUTPUT_DIR
+    site_dir = config.STAGING_DIR if args.staging else config.SITE_DIR
+    hist_dir = config.STAGING_HISTORY_DIR if args.staging else config.HISTORY_DIR
+
     print_banner()
+    if args.staging:
+        os.makedirs(out_dir, exist_ok=True)
+        os.makedirs(site_dir, exist_ok=True)
+        os.makedirs(hist_dir, exist_ok=True)
+        print("  [STAGING MODE] Live docs/ and output/ will NOT be modified.\n")
     t_start = time.time()
 
     # ── Step 1: Fetch Universe ──────────────────────────────────────
@@ -138,15 +167,25 @@ def main():
     print(f"  ✓ {len(benchmark)} days of benchmark data")
 
     # ── Step 3: Fetch Stock Prices ──────────────────────────────────
-    print(f"\n[3/6] Downloading price data for {len(tickers)} stocks (batches of {config.YFINANCE_BATCH_SIZE})...")
     t_prices = time.time()
-    prices = fetch_prices(tickers, config.YFINANCE_PERIOD, config.YFINANCE_BATCH_SIZE)
-    patched_cnt = backfill_missing_latest_bars(prices, universe, benchmark)
-    print(f"  ✓ {len(prices)} stocks loaded in {time.time() - t_prices:.1f}s (filled {patched_cnt} lagging bars from TradingView)")
+    if args.legacy_yfinance and not args.staging:
+        print(f"\n[3/6] Downloading price data for {len(tickers)} stocks (legacy yfinance batches of {config.YFINANCE_BATCH_SIZE})...")
+        prices = fetch_prices(tickers, config.YFINANCE_PERIOD, config.YFINANCE_BATCH_SIZE)
+        patched_cnt = backfill_missing_latest_bars(prices, universe, benchmark)
+        print(f"  ✓ {len(prices)} stocks loaded in {time.time() - t_prices:.1f}s (filled {patched_cnt} lagging bars from TradingView)")
+    else:
+        print(f"\n[3/6] Loading OHLCV data for {len(tickers)} stocks (Local Cache + NSE Bhavcopy + TradingView)...")
+        prices = fetch_prices_cached(tickers, universe, benchmark, force_refresh=args.force_refresh)
+        print(f"  ✓ {len(prices)} stocks ready in {time.time() - t_prices:.1f}s")
 
-    # ── Step 4: Fetch Sectoral Indices ──────────────────────────────
-    print(f"\n[4/6] Fetching {len(config.SECTORAL_INDICES)} sectoral indices...")
-    sector_prices = fetch_sectoral_indices(config.YFINANCE_PERIOD)
+    # ── Step 4: Fetch Sectoral, Thematic & Broad Market Indices ─────
+    if args.legacy_yfinance and not args.staging:
+        print(f"\n[4/6] Fetching {len(config.SECTORAL_INDICES)} sectoral indices (yfinance)...")
+        sector_prices = fetch_sectoral_indices(config.YFINANCE_PERIOD)
+        index_ohlcv, index_meta = {}, {}
+    else:
+        print(f"\n[4/6] Loading {len(config.NSE_TRACKED_INDICES)} NSE Sectoral, Thematic & Market-Cap indices...")
+        sector_prices, index_ohlcv, index_meta = fetch_nse_indices_cached(benchmark)
     print(f"  ✓ {len(sector_prices)} indices loaded")
 
     # ── Step 5: Calculate RS Metrics ────────────────────────────────
@@ -158,8 +197,8 @@ def main():
     industry_rs = calculate_industry_rs(stock_rs, universe)
     print(f"  ✓ {len(industry_rs)} industries ranked")
 
-    sector_rs = calculate_sector_index_rs(sector_prices, benchmark)
-    print(f"  ✓ {len(sector_rs)} sectoral indices compared")
+    sector_rs = calculate_sector_index_rs(sector_prices, benchmark, index_meta=index_meta, index_ohlcv=index_ohlcv)
+    print(f"  ✓ {len(sector_rs)} NSE indices compared")
 
     leaders = find_leaders_in_leading_groups(
         stock_rs, industry_rs, universe,
@@ -173,8 +212,14 @@ def main():
     
     # --- HISTORY TRACKING ---
     date_stamp = datetime.now().strftime("%Y-%m-%d")
-    history_file = config.INDUSTRY_HISTORY_FILE
-    sector_history_file = os.path.join(config.HISTORY_DIR, 'sector_rs_history.csv')
+    history_file = os.path.join(hist_dir, "industry_rs_history.csv")
+    sector_history_file = os.path.join(hist_dir, "sector_rs_history.csv")
+    if args.staging and not os.path.exists(history_file) and os.path.exists(config.INDUSTRY_HISTORY_FILE):
+        import shutil
+        shutil.copy2(config.INDUSTRY_HISTORY_FILE, history_file)
+    if args.staging and not os.path.exists(sector_history_file) and os.path.exists(os.path.join(config.HISTORY_DIR, "sector_rs_history.csv")):
+        import shutil
+        shutil.copy2(os.path.join(config.HISTORY_DIR, "sector_rs_history.csv"), sector_history_file)
     
     # 1. Prepare today's data for appending
     today_history = industry_rs[['Industry', 'Rank', 'Median_RS', 'Pct_Above_10MA']].copy()
@@ -185,7 +230,7 @@ def main():
     today_sector_hist['Date'] = date_stamp
     
     # 2. Append to CSV
-    os.makedirs(config.HISTORY_DIR, exist_ok=True)
+    os.makedirs(hist_dir, exist_ok=True)
     
     # Industry History
     if os.path.exists(history_file):
@@ -216,21 +261,27 @@ def main():
     first_consol = find_first_consolidation_stocks(stock_rs, universe)
     power_base = find_power_base_reclaim_stocks(stock_rs, universe)
 
-    export_all_stocks(stock_rs)
-    export_top_industries(industry_rs)
-    export_sector_csv(sector_rs)
-    export_leaders(leaders)
+    if args.staging:
+        stock_rs.to_csv(os.path.join(out_dir, f"RS_All_Stocks_{date_stamp}.csv"), index=False)
+        industry_rs.head(config.TOP_INDUSTRIES_COUNT).to_csv(os.path.join(out_dir, f"RS_Top_Industries_{date_stamp}.csv"), index=False)
+        sector_rs.to_csv(os.path.join(out_dir, f"RS_Sector_Index_Ranking_{date_stamp}.csv"), index=False)
+        leaders.to_csv(os.path.join(out_dir, f"RS_Leaders_In_Top_Groups_{date_stamp}.csv"), index=False)
+    else:
+        export_all_stocks(stock_rs)
+        export_top_industries(industry_rs)
+        export_sector_csv(sector_rs)
+        export_leaders(leaders)
     
     date_stamp = datetime.now().strftime('%Y-%m-%d')
-    basing.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Basing_Setups_{date_stamp}.csv'), index=False)
-    launch_pad.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Launch_Pads_{date_stamp}.csv'), index=False)
-    reclaimed_10_sma.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_10_SMA_Reclaims_{date_stamp}.csv'), index=False)
-    ipo_reclaimed_10_sma.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_IPO_10_SMA_Reclaims_{date_stamp}.csv'), index=False)
-    breakaway_gaps.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Breakaway_Gaps_{date_stamp}.csv'), index=False)
-    gap_and_hold.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Gap_And_Hold_{date_stamp}.csv'), index=False)
-    ipo_gaps.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_IPO_Gaps_{date_stamp}.csv'), index=False)
-    first_consol.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
-    power_base.to_csv(os.path.join(config.OUTPUT_DIR, f'RS_Power_Base_Reclaim_{date_stamp}.csv'), index=False)
+    basing.to_csv(os.path.join(out_dir, f'RS_Basing_Setups_{date_stamp}.csv'), index=False)
+    launch_pad.to_csv(os.path.join(out_dir, f'RS_Launch_Pads_{date_stamp}.csv'), index=False)
+    reclaimed_10_sma.to_csv(os.path.join(out_dir, f'RS_10_SMA_Reclaims_{date_stamp}.csv'), index=False)
+    ipo_reclaimed_10_sma.to_csv(os.path.join(out_dir, f'RS_IPO_10_SMA_Reclaims_{date_stamp}.csv'), index=False)
+    breakaway_gaps.to_csv(os.path.join(out_dir, f'RS_Breakaway_Gaps_{date_stamp}.csv'), index=False)
+    gap_and_hold.to_csv(os.path.join(out_dir, f'RS_Gap_And_Hold_{date_stamp}.csv'), index=False)
+    ipo_gaps.to_csv(os.path.join(out_dir, f'RS_IPO_Gaps_{date_stamp}.csv'), index=False)
+    first_consol.to_csv(os.path.join(out_dir, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
+    power_base.to_csv(os.path.join(out_dir, f'RS_Power_Base_Reclaim_{date_stamp}.csv'), index=False)
 
     if not args.no_dashboard:
         html_path = generate_dashboard(
@@ -244,7 +295,10 @@ def main():
             ipo_gaps_df=ipo_gaps,
             first_consol_df=first_consol,
             power_base_df=power_base,
-            prices=prices
+            prices=prices,
+            index_ohlcv=index_ohlcv,
+            output_dir=out_dir,
+            site_dir=site_dir,
         )
         print(f"  → {html_path}")
     else:
