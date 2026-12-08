@@ -18,7 +18,7 @@ from datetime import datetime
 import pandas as pd
 
 from . import config
-from .data_fetcher import fetch_universe, fetch_prices, fetch_benchmark, fetch_sectoral_indices
+from .data_fetcher import fetch_universe, fetch_prices, fetch_benchmark, fetch_sectoral_indices, backfill_missing_latest_bars
 from .rs_engine import (
     calculate_stock_rs,
     calculate_industry_rs,
@@ -141,7 +141,8 @@ def main():
     print(f"\n[3/6] Downloading price data for {len(tickers)} stocks (batches of {config.YFINANCE_BATCH_SIZE})...")
     t_prices = time.time()
     prices = fetch_prices(tickers, config.YFINANCE_PERIOD, config.YFINANCE_BATCH_SIZE)
-    print(f"  ✓ {len(prices)} stocks loaded in {time.time() - t_prices:.1f}s")
+    patched_cnt = backfill_missing_latest_bars(prices, universe, benchmark)
+    print(f"  ✓ {len(prices)} stocks loaded in {time.time() - t_prices:.1f}s (filled {patched_cnt} lagging bars from TradingView)")
 
     # ── Step 4: Fetch Sectoral Indices ──────────────────────────────
     print(f"\n[4/6] Fetching {len(config.SECTORAL_INDICES)} sectoral indices...")

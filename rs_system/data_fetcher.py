@@ -27,8 +27,8 @@ def fetch_universe() -> pd.DataFrame:
         "symbols": {"query": {"types": []}},
         "columns": [
             "name", "description", "sector", "industry",
-            "close", "volume", "average_volume_10d_calc",
-            "High.All", "market_cap_basic",
+            "open", "high", "low", "close", "volume", "average_volume_10d_calc",
+            "High.All", "market_cap_basic", "time",
         ],
         "sort": {"sortBy": "name", "sortOrder": "asc"},
         "range": [0, 5000],
@@ -41,8 +41,8 @@ def fetch_universe() -> pd.DataFrame:
     rows = [row['d'] for row in data]
     
     df = pd.DataFrame(rows, columns=[
-        'Symbol', 'Name', 'Sector', 'Industry', 'Close', 
-        'Volume', 'Avg_Volume_10D', 'High_All_Time', 'Market_Cap'
+        'Symbol', 'Name', 'Sector', 'Industry', 'Open', 'High', 'Low', 'Close',
+        'Volume', 'Avg_Volume_10D', 'High_All_Time', 'Market_Cap', 'TV_Time'
     ])
     
     df['Ticker'] = df['Symbol'] + '.NS'
@@ -183,3 +183,66 @@ def fetch_benchmark(symbol: str = '^NSEI', period: str = '1y') -> pd.Series:
         print(f"Failed to fetch benchmark {symbol}: {e}")
         
     return pd.Series(dtype=float)
+
+
+def backfill_missing_latest_bars(prices: dict, universe: pd.DataFrame, benchmark: pd.Series) -> int:
+    """
+    Appends the latest NSE trading-day OHLCV bar from TradingView when Yahoo Finance
+    returns NaN/lags behind the benchmark's latest session date.
+    """
+    if not prices or universe is None or universe.empty or benchmark is None or benchmark.empty:
+        return 0
+    required = {'Ticker', 'Open', 'High', 'Low', 'Close', 'Volume', 'TV_Time'}
+    if not required.issubset(universe.columns):
+        return 0
+
+    bench_latest = pd.Timestamp(benchmark.index.max())
+    if bench_latest.tzinfo is not None:
+        bench_latest = bench_latest.tz_convert('Asia/Kolkata').tz_localize(None)
+    bench_latest = bench_latest.normalize()
+
+    tv_lookup = universe.set_index('Ticker')
+    patched = 0
+
+    for ticker, df in prices.items():
+        if df is None or df.empty or ticker not in tv_lookup.index:
+            continue
+        row = tv_lookup.loc[ticker]
+        if isinstance(row, pd.DataFrame):
+            row = row.iloc[0]
+
+        tv_ts = row.get('TV_Time')
+        c_val = row.get('Close')
+        if pd.isna(tv_ts) or pd.isna(c_val) or float(c_val) <= 0:
+            continue
+
+        tv_dt = pd.to_datetime(float(tv_ts), unit='s', utc=True).tz_convert('Asia/Kolkata').tz_localize(None).normalize()
+        if tv_dt > bench_latest:
+            continue
+
+        df_last = pd.Timestamp(df.index.max())
+        if df_last.tzinfo is not None:
+            df_last = df_last.tz_convert('Asia/Kolkata').tz_localize(None)
+        df_last = df_last.normalize()
+
+        if df_last < tv_dt:
+            close_f = float(c_val)
+            open_f = float(row['Open']) if pd.notna(row.get('Open')) and float(row['Open']) > 0 else close_f
+            high_f = float(row['High']) if pd.notna(row.get('High')) and float(row['High']) > 0 else max(open_f, close_f)
+            low_f = float(row['Low']) if pd.notna(row.get('Low')) and float(row['Low']) > 0 else min(open_f, close_f)
+            vol_f = float(row['Volume']) if pd.notna(row.get('Volume')) else 0.0
+
+            new_bar = {}
+            for col in df.columns:
+                if col == 'Open': new_bar[col] = open_f
+                elif col == 'High': new_bar[col] = high_f
+                elif col == 'Low': new_bar[col] = low_f
+                elif col in ('Close', 'Adj Close'): new_bar[col] = close_f
+                elif col == 'Volume': new_bar[col] = vol_f
+                else: new_bar[col] = np.nan
+
+            df.loc[tv_dt] = new_bar
+            prices[ticker] = df.sort_index()
+            patched += 1
+
+    return patched
