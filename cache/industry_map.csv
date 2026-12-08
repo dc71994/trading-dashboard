@@ -240,6 +240,7 @@ ARIHANTACA.NS,Commercial Services,Miscellaneous Commercial Services
 ARIHANTCAP.NS,Finance,Investment Banks/Brokers
 ARIHANTSUP.NS,Finance,Real Estate Development
 ARIS.NS,Technology Services,Packaged Software
+ARISTO.NS,Process Industries,Chemicals: Agricultural
 ARKADE.NS,Consumer Durables,Homebuilding
 ARMANFIN.NS,Finance,Finance/Rental/Leasing
 ARMEE.NS,Technology Services,Information Technology Services
@@ -1509,6 +1510,7 @@ KHAITANLTD.NS,Consumer Durables,Electronics/Appliances
 KHANDSE.NS,Finance,Investment Banks/Brokers
 KHAZANCHI.NS,Distribution Services,Wholesale Distributors
 KHERIAAUTO.NS,Producer Manufacturing,Industrial Machinery
+KHFM.NS,Commercial Services,Miscellaneous Commercial Services
 KICL.NS,Finance,Financial Conglomerates
 KILITCH.NS,Health Technology,Pharmaceuticals: Major
 KIMS.NS,Health Services,Hospital/Nursing Management
@@ -1672,6 +1674,7 @@ MADRASFERT.NS,Process Industries,Chemicals: Agricultural
 MAFATIND.NS,Process Industries,Textiles
 MAGADSUGAR.NS,Process Industries,Agricultural Commodities/Milling
 MAGNUM.NS,Process Industries,Pulp & Paper
+MAGSON.NS,Retail Trade,Food Retail
 MAHABANK.NS,Finance,Major Banks
 MAHACOAL.NS,Energy Minerals,Coal
 MAHAPEXLTD.NS,Finance,Finance/Rental/Leasing
@@ -2262,6 +2265,7 @@ RADIOWALLA.NS,Technology Services,Packaged Software
 RAILTEL.NS,Communications,Major Telecommunications
 RAIN.NS,Process Industries,Industrial Specialties
 RAINBOW.NS,Health Services,Hospital/Nursing Management
+RAJCC.NS,Process Industries,Agricultural Commodities/Milling
 RAJESHEXPO.NS,Consumer Durables,Other Consumer Specialties
 RAJINDLTD.NS,Non-Energy Minerals,Other Metals/Minerals
 RAJMET.NS,Non-Energy Minerals,Other Metals/Minerals
@@ -2359,7 +2363,6 @@ ROCKPP.E1.NS,Distribution Services,Wholesale Distributors
 ROHLTD.NS,Consumer Services,Hotels/Resorts/Cruise lines
 ROLEXRINGS.NS,Producer Manufacturing,Metal Fabrication
 ROLLT.NS,Process Industries,Containers/Packaging
-ROML.NS,Process Industries,Agricultural Commodities/Milling
 ROSSARI.NS,Process Industries,Chemicals: Specialty
 ROSSELLIND.NS,Electronic Technology,Aerospace & Defense
 ROSSTECH.NS,Electronic Technology,Telecommunications Equipment
@@ -2578,7 +2581,6 @@ SHREEOSFM.NS,Transportation,Other Transportation
 SHREEPUSHK.NS,Process Industries,Chemicals: Specialty
 SHREERAMA.NS,Process Industries,Containers/Packaging
 SHREESIDHI.NS,Process Industries,Agricultural Commodities/Milling
-SHREMINVIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 SHRENIK.NS,Distribution Services,Wholesale Distributors
 SHREYANIND.NS,Process Industries,Pulp & Paper
 SHRIAHIMSA.NS,Health Technology,Pharmaceuticals: Other
@@ -3026,7 +3028,6 @@ UTKARSHBNK.NS,Finance,Regional Banks
 UTLSOLAR.NS,Electronic Technology,Semiconductors
 UTSSAV.NS,Consumer Durables,Other Consumer Specialties
 UTTAMSUGAR.NS,Process Industries,Agricultural Commodities/Milling
-UWCSL.NS,Producer Manufacturing,Miscellaneous Manufacturing
 UYFINCORP.NS,Finance,Finance/Rental/Leasing
 V2RETAIL.NS,Retail Trade,Apparel/Footwear Retail
 VADILALIND.NS,Consumer Non-Durables,Food: Specialty/Candy
