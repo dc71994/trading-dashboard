@@ -127,6 +127,7 @@ AJANTPHARM.NS,Health Technology,Pharmaceuticals: Major
 AJAXENGG.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 AJMERA.NS,Finance,Real Estate Development
 AJOONI.NS,Miscellaneous,Miscellaneous
+AJPACK.NS,Process Industries,Containers/Packaging
 AKANKSHA.NS,Producer Manufacturing,Electrical Products
 AKASH.NS,Industrial Services,Engineering & Construction
 AKCAPIT.NS,Finance,Investment Banks/Brokers
@@ -357,6 +358,7 @@ BAJAJHFL.NS,Finance,Finance/Rental/Leasing
 BAJAJHIND.NS,Process Industries,Agricultural Commodities/Milling
 BAJAJHLDNG.NS,Finance,Financial Conglomerates
 BAJAJINDEF.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
+BAJAJNIV.NS,Finance,Financial Conglomerates
 BAJAJST.NS,Process Industries,Agricultural Commodities/Milling
 BAJAJ_AUTO.NS,Consumer Durables,Motor Vehicles
 BAJEL.NS,Industrial Services,Engineering & Construction
@@ -1736,6 +1738,7 @@ MASON.NS,Industrial Services,Engineering & Construction
 MASTEK.NS,Technology Services,Information Technology Services
 MASTER.NS,Producer Manufacturing,Miscellaneous Manufacturing
 MASTERTR.NS,Finance,Investment Banks/Brokers
+MATANGI.NS,Consumer Durables,Automotive Aftermarket
 MATRIMONY.NS,Technology Services,Internet Software/Services
 MAWANASUG.NS,Consumer Non-Durables,Food: Specialty/Candy
 MAXENGS.NS,Producer Manufacturing,Industrial Machinery
@@ -1835,6 +1838,7 @@ MONARCH.NS,Finance,Investment Banks/Brokers
 MONEYBOXX.NS,Finance,Regional Banks
 MONEYVIEW.NS,Finance,Finance/Rental/Leasing
 MONOLITH.NS,Non-Energy Minerals,Construction Materials
+MONOMARK.NS,,
 MONOPHARMA.NS,Distribution Services,Medical Distributors
 MONTECARLO.NS,Consumer Non-Durables,Apparel/Footwear
 MONTEIL.NS,Consumer Non-Durables,Apparel/Footwear
@@ -2799,6 +2803,7 @@ SVLL.NS,Transportation,Air Freight/Couriers
 SVPGLOB.NS,Distribution Services,Wholesale Distributors
 SWANCORP.NS,Utilities,Electric Utilities
 SWANDEF.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
+SWARA.NS,,
 SWARAJ.NS,Process Industries,Textiles
 SWARAJENG.NS,Producer Manufacturing,Auto Parts: OEM
 SWARNSAR.NS,Consumer Durables,Other Consumer Specialties
