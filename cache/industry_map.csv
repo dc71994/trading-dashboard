@@ -58,7 +58,6 @@ ACI.NS,Process Industries,Chemicals: Major Diversified
 ACL.NS,Non-Energy Minerals,Construction Materials
 ACMESOLAR.NS,Industrial Services,Engineering & Construction
 ACSTECH.NS,Process Industries,Textiles
-ACTIVEINFR.NS,Industrial Services,Engineering & Construction
 ACUTAAS.NS,Health Technology,Pharmaceuticals: Major
 ADANIENSOL.NS,Utilities,Electric Utilities
 ADANIENT.NS,Distribution Services,Wholesale Distributors
@@ -1530,6 +1529,7 @@ KITEX.NS,Process Industries,Textiles
 KJMCFIN.NS,Finance,Investment Banks/Brokers
 KKCL.NS,Consumer Non-Durables,Apparel/Footwear
 KKJEWELS.NS,Retail Trade,Specialty Stores
+KKVAPOW.NS,Utilities,Electric Utilities
 KLBRENG_B.NS,Producer Manufacturing,Industrial Machinery
 KLL.NS,Transportation,Air Freight/Couriers
 KMCSHIL.NS,Health Services,Hospital/Nursing Management
@@ -1838,7 +1838,7 @@ MONARCH.NS,Finance,Investment Banks/Brokers
 MONEYBOXX.NS,Finance,Regional Banks
 MONEYVIEW.NS,Finance,Finance/Rental/Leasing
 MONOLITH.NS,Non-Energy Minerals,Construction Materials
-MONOMARK.NS,,
+MONOMARK.NS,Consumer Services,Other Consumer Services
 MONOPHARMA.NS,Distribution Services,Medical Distributors
 MONTECARLO.NS,Consumer Non-Durables,Apparel/Footwear
 MONTEIL.NS,Consumer Non-Durables,Apparel/Footwear
@@ -2081,6 +2081,7 @@ PARAGMILK.NS,Consumer Non-Durables,Food: Meat/Fish/Dairy
 PARAGON.NS,Process Industries,Chemicals: Major Diversified
 PARAMATRIX.NS,Technology Services,Packaged Software
 PARAMOUNT.NS,Process Industries,Textiles
+PARAMPARA.NS,Consumer Durables,Home Furnishings
 PARAS.NS,Electronic Technology,Aerospace & Defense
 PARASHLTH.NS,Health Services,Hospital/Nursing Management
 PARASPETRO.NS,Process Industries,Textiles
@@ -2803,7 +2804,7 @@ SVLL.NS,Transportation,Air Freight/Couriers
 SVPGLOB.NS,Distribution Services,Wholesale Distributors
 SWANCORP.NS,Utilities,Electric Utilities
 SWANDEF.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
-SWARA.NS,,
+SWARA.NS,Consumer Non-Durables,Household/Personal Care
 SWARAJ.NS,Process Industries,Textiles
 SWARAJENG.NS,Producer Manufacturing,Auto Parts: OEM
 SWARNSAR.NS,Consumer Durables,Other Consumer Specialties
@@ -3032,6 +3033,7 @@ UTKARSHBNK.NS,Finance,Regional Banks
 UTLSOLAR.NS,Electronic Technology,Semiconductors
 UTSSAV.NS,Consumer Durables,Other Consumer Specialties
 UTTAMSUGAR.NS,Process Industries,Agricultural Commodities/Milling
+UWCSL.NS,Producer Manufacturing,Miscellaneous Manufacturing
 UYFINCORP.NS,Finance,Finance/Rental/Leasing
 V2RETAIL.NS,Retail Trade,Apparel/Footwear Retail
 VADILALIND.NS,Consumer Non-Durables,Food: Specialty/Candy
@@ -3062,6 +3064,7 @@ VEEFIN.NS,Technology Services,Packaged Software
 VEEGALAND.NS,Finance,Real Estate Development
 VEEKAYEM.NS,Process Industries,Textiles
 VELJAN.NS,Producer Manufacturing,Industrial Machinery
+VELS.NS,Consumer Services,Movies/Entertainment
 VENKEYS.NS,Process Industries,Agricultural Commodities/Milling
 VENTIVE.NS,Consumer Services,Hotels/Resorts/Cruise lines
 VENUSPIPES.NS,Non-Energy Minerals,Steel

@@ -2676,3 +2676,88 @@ Date,Industry,Rank,Median_RS,Pct_Above_10MA
 2026-12-09,Alternative Power Generation,83,22.0,22.22222222222222
 2026-12-09,Homebuilding,84,17.0,25.0
 2026-12-09,Semiconductors,85,16.0,81.81818181818183
+2026-12-10,Biotechnology,1,87.5,100.0
+2026-12-10,Major Banks,2,75.5,72.22222222222221
+2026-12-10,Marine Shipping,3,72.0,100.0
+2026-12-10,Electronics Distributors,4,84.5,75.0
+2026-12-10,Aerospace & Defense,5,71.0,90.0
+2026-12-10,Medical Specialties,6,81.0,42.857142857142854
+2026-12-10,Chemicals: Major Diversified,7,74.0,69.23076923076923
+2026-12-10,Movies/Entertainment,8,77.0,33.33333333333333
+2026-12-10,Information Technology Services,9,75.0,72.72727272727273
+2026-12-10,Pharmaceuticals: Major,10,69.0,61.72839506172839
+2026-12-10,Electronic Production Equipment,11,67.5,60.0
+2026-12-10,Pharmaceuticals: Other,12,62.0,83.33333333333334
+2026-12-10,Internet Retail,13,68.5,50.0
+2026-12-10,Auto Parts: OEM,14,67.0,58.333333333333336
+2026-12-10,Metal Fabrication,15,63.5,57.692307692307686
+2026-12-10,Food: Meat/Fish/Dairy,16,67.0,50.0
+2026-12-10,Hospital/Nursing Management,17,63.5,70.0
+2026-12-10,Textiles,18,61.0,67.85714285714286
+2026-12-10,Trucks/Construction/Farm Machinery,19,58.0,52.63157894736842
+2026-12-10,Electronic Components,20,54.5,75.0
+2026-12-10,Specialty Stores,21,64.5,66.66666666666666
+2026-12-10,Telecommunications Equipment,22,54.0,60.0
+2026-12-10,Investment Banks/Brokers,23,55.5,41.66666666666667
+2026-12-10,Miscellaneous Commercial Services,24,61.0,70.96774193548387
+2026-12-10,Airlines,25,58.0,100.0
+2026-12-10,Internet Software/Services,26,62.0,63.63636363636363
+2026-12-10,Other Consumer Specialties,27,60.0,30.0
+2026-12-10,Household/Personal Care,28,58.0,45.45454545454545
+2026-12-10,Other Transportation,29,54.5,75.0
+2026-12-10,Motor Vehicles,30,60.0,42.857142857142854
+2026-12-10,Hotels/Resorts/Cruise lines,31,55.0,52.63157894736842
+2026-12-10,Medical/Nursing Services,32,51.5,60.0
+2026-12-10,Beverages: Alcoholic,33,49.0,22.22222222222222
+2026-12-10,Apparel/Footwear,34,50.0,64.70588235294117
+2026-12-10,Containers/Packaging,35,63.0,38.46153846153847
+2026-12-10,Packaged Software,36,53.0,83.78378378378379
+2026-12-10,Real Estate Development,37,57.0,33.33333333333333
+2026-12-10,Financial Conglomerates,38,60.5,25.0
+2026-12-10,Agricultural Commodities/Milling,39,48.0,58.333333333333336
+2026-12-10,Regional Banks,40,56.0,22.22222222222222
+2026-12-10,Wireless Telecommunications,41,52.0,0.0
+2026-12-10,Industrial Specialties,42,50.5,53.125
+2026-12-10,Industrial Machinery,43,46.5,61.111111111111114
+2026-12-10,Gas Distributors,44,40.5,50.0
+2026-12-10,Oilfield Services/Equipment,45,53.0,0.0
+2026-12-10,Investment Managers,46,43.0,60.0
+2026-12-10,Food: Specialty/Candy,47,47.0,46.666666666666664
+2026-12-10,Restaurants,48,51.0,57.14285714285714
+2026-12-10,Life/Health Insurance,49,52.0,22.22222222222222
+2026-12-10,Air Freight/Couriers,50,45.0,77.77777777777779
+2026-12-10,Wholesale Distributors,51,39.0,46.666666666666664
+2026-12-10,Steel,52,41.0,56.52173913043478
+2026-12-10,Home Furnishings,53,37.5,16.666666666666664
+2026-12-10,Automotive Aftermarket,54,62.0,40.0
+2026-12-10,Electronics/Appliances,55,43.0,62.5
+2026-12-10,Chemicals: Specialty,56,45.0,50.943396226415096
+2026-12-10,Oil Refining/Marketing,57,50.5,33.33333333333333
+2026-12-10,Electrical Products,58,38.0,50.943396226415096
+2026-12-10,Multi-Line Insurance,59,29.0,25.0
+2026-12-10,Integrated Oil,60,33.0,60.0
+2026-12-10,Electronic Equipment/Instruments,61,44.0,42.857142857142854
+2026-12-10,Other Consumer Services,62,34.5,50.0
+2026-12-10,Finance/Rental/Leasing,63,35.0,20.0
+2026-12-10,Apparel/Footwear Retail,64,22.0,46.15384615384615
+2026-12-10,Major Telecommunications,65,33.0,80.0
+2026-12-10,Aluminum,66,19.0,75.0
+2026-12-10,Forest Products,67,42.0,75.0
+2026-12-10,Data Processing Services,68,41.0,100.0
+2026-12-10,Pulp & Paper,69,41.0,33.33333333333333
+2026-12-10,Miscellaneous Manufacturing,70,29.0,11.11111111111111
+2026-12-10,Office Equipment/Supplies,71,28.0,40.0
+2026-12-10,Electronics/Appliance Stores,72,38.0,33.33333333333333
+2026-12-10,Other Metals/Minerals,73,21.5,44.44444444444444
+2026-12-10,Engineering & Construction,74,25.0,31.48148148148148
+2026-12-10,Construction Materials,75,29.0,19.047619047619047
+2026-12-10,Coal,76,31.0,33.33333333333333
+2026-12-10,Electric Utilities,77,20.0,36.84210526315789
+2026-12-10,Chemicals: Agricultural,78,22.5,34.61538461538461
+2026-12-10,Industrial Conglomerates,79,28.0,66.66666666666666
+2026-12-10,Alternative Power Generation,80,23.5,20.0
+2026-12-10,Building Products,81,20.0,38.46153846153847
+2026-12-10,Food: Major Diversified,82,23.0,25.0
+2026-12-10,Homebuilding,83,18.5,0.0
+2026-12-10,Tobacco,84,18.0,0.0
+2026-12-10,Semiconductors,85,13.0,63.63636363636363
