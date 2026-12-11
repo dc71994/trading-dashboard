@@ -236,7 +236,6 @@ ARFIN.NS,Non-Energy Minerals,Aluminum
 ARHAM.NS,Consumer Durables,Electronics/Appliances
 ARIES.NS,Process Industries,Chemicals: Agricultural
 ARIHANT.NS,Finance,Real Estate Development
-ARIHANTACA.NS,Commercial Services,Miscellaneous Commercial Services
 ARIHANTCAP.NS,Finance,Investment Banks/Brokers
 ARIHANTSUP.NS,Finance,Real Estate Development
 ARIS.NS,Technology Services,Packaged Software
@@ -864,6 +863,7 @@ EMPOWER.NS,Distribution Services,Electronics Distributors
 EMSLIMITED.NS,Industrial Services,Engineering & Construction
 EMUDHRA.NS,Technology Services,Packaged Software
 ENCOMPAS.NS,Consumer Durables,Home Furnishings
+ENCUBE.NS,Health Technology,Pharmaceuticals: Major
 ENDURANCE.NS,Producer Manufacturing,Metal Fabrication
 ENERGYDEV.NS,Utilities,Electric Utilities
 ENFUSE.NS,Technology Services,Information Technology Services
@@ -1330,7 +1330,6 @@ INOXWIND.NS,Producer Manufacturing,Electrical Products
 INSECTICID.NS,Process Industries,Chemicals: Agricultural
 INSPIRE.NS,Consumer Services,Movies/Entertainment
 INSPIRISYS.NS,Technology Services,Information Technology Services
-INTEGRITY.NS,Industrial Services,Engineering & Construction
 INTELLECT.NS,Technology Services,Packaged Software
 INTENTECH.NS,Technology Services,Information Technology Services
 INTERARCH.NS,Producer Manufacturing,Building Products
@@ -3071,7 +3070,6 @@ VENUSPIPES.NS,Non-Energy Minerals,Steel
 VENUSREM.NS,Health Technology,Pharmaceuticals: Major
 VERANDA.NS,Commercial Services,Miscellaneous Commercial Services
 VERITAAS.NS,Commercial Services,Advertising/Marketing Services
-VERTEXPLUS.NS,Commercial Services,Miscellaneous Commercial Services
 VERTIS.NS,Miscellaneous,Investment Trusts/Mutual Funds
 VERTOZ.NS,Commercial Services,Advertising/Marketing Services
 VESUVIUS.NS,Non-Energy Minerals,Construction Materials
@@ -3187,7 +3185,6 @@ WHIRLPOOL.NS,Consumer Durables,Electronics/Appliances
 WHITEFORCE.NS,Commercial Services,Personnel Services
 WINDLAS.NS,Health Technology,Pharmaceuticals: Major
 WINDMACHIN.NS,Producer Manufacturing,Industrial Machinery
-WINNY.NS,Commercial Services,Miscellaneous Commercial Services
 WINSOL.NS,Industrial Services,Engineering & Construction
 WIPL.NS,Non-Energy Minerals,Forest Products
 WIPRO.NS,Technology Services,Information Technology Services
