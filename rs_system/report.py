@@ -202,6 +202,7 @@ def generate_dashboard(
     ipo_gaps_df: pd.DataFrame = None,
     first_consol_df: pd.DataFrame = None,
     power_base_df: pd.DataFrame = None,
+    reclaimed_50_sma_df: pd.DataFrame = None,
     prices: dict = None,
     index_ohlcv: dict = None,
     output_dir: str = None,
@@ -238,7 +239,7 @@ def generate_dashboard(
     for df_cand in [
         stock_rs.head(TOP_STOCKS_DISPLAY) if stock_rs is not None else None,
         leaders,
-        basing_df, launch_pad_df, reclaimed_10_sma_df, ipo_reclaimed_10_sma_df,
+        basing_df, launch_pad_df, reclaimed_10_sma_df, reclaimed_50_sma_df, ipo_reclaimed_10_sma_df,
         breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df, power_base_df
     ]:
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
@@ -908,6 +909,58 @@ def generate_dashboard(
                     <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--accent);">+{d_10:.1f}%</strong> vs 10MA</span><span><strong style="color:#ff9100;">+{imp_gain:.0f}%</strong> leg · {b_days}d ({b_dd:.1f}%)</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-powerbase-{ticker_clean}"></div>
+            </div>"""
+
+    # ── Build 50 SMA Reclaim rows & cards ──
+    reclaimed_50_sma_rows = ""
+    reclaimed_50_sma_cards = ""
+    reclaimed_50_sma_count = 0
+    if reclaimed_50_sma_df is not None:
+        reclaimed_50_sma_count = len(reclaimed_50_sma_df)
+        for i, (_, row) in enumerate(reclaimed_50_sma_df.iterrows()):
+            ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
+            price = row.get('Current_Price', 0)
+            rs_val = int(row.get('RS_Percentile', 0))
+            pct_high = row.get('Pct_From_High', 0)
+            ind_name = row.get('Industry', 'Unknown')
+            rec_date = str(row.get('Rec50_Date', '—'))
+            rec_ago = int(row.get('Rec50_Days_Ago', 0))
+            rec_prior = row.get('Rec50_Prior_Gain', 0)
+            rec_dd = row.get('Rec50_Base_DD', 0)
+            rec_days = int(row.get('Rec50_Base_Days', 0))
+            rec_below = int(row.get('Rec50_Below_50_Days', 0))
+            rec_rvol = row.get('Rec50_RVOL', 0)
+            rec_pdl = row.get('Rec50_Risk_PDL', 0)
+            ago_txt = "Today" if rec_ago == 0 else f"{rec_ago}d ago"
+            reclaimed_50_sma_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{rec_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <td class="rank-cell">{i + 1}</td>
+                <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
+                <td class="industry-cell">{ind_name}</td>
+                <td>{row.get('Sector', '—')}</td>
+                <td>₹{_format_num(price)}</td>
+                <td style="font-family:var(--mono); color:var(--cyan);">{rec_date} <span style="color:var(--text-muted);font-size:11px;">({ago_txt})</span></td>
+                <td style="color:#ff9100; font-weight:600;">+{rec_prior:.1f}%</td>
+                <td>{rec_days}d (<span style="color:{_rs_color(rec_dd, True)}">{rec_dd:.1f}%</span>)</td>
+                <td style="font-family:var(--mono);">{rec_below}d</td>
+                <td style="color:#ffee58; font-family:var(--mono); font-weight:600;">{rec_rvol:.2f}x</td>
+                <td style="font-family:var(--mono); color:{'#00e676' if rec_pdl <= 6.0 else '#ffee58'};">-{rec_pdl:.1f}%</td>
+                <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+                <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            </tr>"""
+            reclaimed_50_sma_cards += f"""
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{rec_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <div class="chart-card-header">
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('reclaim50', ticker_clean)}
+                    </div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{rec_date}</strong> ({ago_txt})</span><span>+{rec_prior:.0f}% leg · {rec_days}d ({rec_dd:.1f}%) · {rec_rvol:.1f}x</span></div>
+                </div>
+                <div class="chart-card-canvas" id="chart-reclaim50-{ticker_clean}"></div>
             </div>"""
 
     # ── Assemble stats ──
@@ -1782,6 +1835,7 @@ def generate_dashboard(
       <button class="tab-btn tab-cyan" data-tab="firstconsol" onclick="showTab('firstconsol', this)">Big Base &amp; 1st Consol <span class="tab-count">{first_consol_count}</span></button>
       <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
       <button class="tab-btn" data-tab="iporeclaim10" onclick="showTab('iporeclaim10', this)">IPO 10 SMA <span class="tab-count">{ipo_reclaimed_10_sma_count}</span></button>
       <span class="tab-group-sep"></span>
@@ -2171,6 +2225,52 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: 50 SMA Reclaim -->
+  <div id="tab-reclaim50" class="tab-panel">
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">07</span>
+            <span class="section-title">50-Day SMA Reclaim (Model Book Rules)</span>
+            <span class="count-pill" id="reclaim50-count">{reclaimed_50_sma_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-reclaim50')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
+        </div>
+        {_grid_toolbar_html('reclaim50', 'reclaim50-depth-filter')}
+        <div class="chips-band" id="chips-reclaim50"></div>
+      </div>
+      <div class="table-wrap" id="view-table-reclaim50">
+        <table id="table-reclaim50" class="sticky-first-two">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Industry</th>
+              <th>Sector</th>
+              <th>Price</th>
+              <th>Reclaim Date</th>
+              <th>Prior Leg</th>
+              <th>Base (Days / DD)</th>
+              <th>Below 50</th>
+              <th>Reclaim RVOL</th>
+              <th>PDL Risk</th>
+              <th>RS</th>
+              <th>Avg Vol</th>
+            </tr>
+          </thead>
+          <tbody>{reclaimed_50_sma_rows}</tbody>
+        </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-reclaim50" style="display:none;">
+        {reclaimed_50_sma_cards}
+      </div>
+    </div>
+  </div>
+
   <!-- Tab: 10 SMA Reclaim -->
   <div id="tab-reclaim10" class="tab-panel">
     <div class="section">
@@ -2550,12 +2650,13 @@ def generate_dashboard(
       {{ id: 'table-firstconsol', tag: '02. BIG BASE & 1ST CONSOLIDATION' }},
       {{ id: 'table-basing', tag: '03. BASING SETUPS' }},
       {{ id: 'table-launchpad', tag: '04. LAUNCH PADS' }},
-      {{ id: 'table-reclaim10', tag: '05. 10 SMA RECLAIM' }},
-      {{ id: 'table-iporeclaim10', tag: '06. IPO 10 SMA RECLAIM' }},
-      {{ id: 'table-breakaway', tag: '07. BREAKAWAY GAPS' }},
-      {{ id: 'table-gaphold', tag: '08. GAP & HOLD' }},
-      {{ id: 'table-ipogap', tag: '09. IPO GAPS' }},
-      {{ id: 'table-leaders', tag: '10. LEADERS IN LEADING GROUPS' }}
+      {{ id: 'table-reclaim50', tag: '05. 50 SMA RECLAIM' }},
+      {{ id: 'table-reclaim10', tag: '06. 10 SMA RECLAIM' }},
+      {{ id: 'table-iporeclaim10', tag: '07. IPO 10 SMA RECLAIM' }},
+      {{ id: 'table-breakaway', tag: '08. BREAKAWAY GAPS' }},
+      {{ id: 'table-gaphold', tag: '09. GAP & HOLD' }},
+      {{ id: 'table-ipogap', tag: '10. IPO GAPS' }},
+      {{ id: 'table-leaders', tag: '11. LEADERS IN LEADING GROUPS' }}
     ];
 
     let fullOutput = [];
@@ -2623,11 +2724,13 @@ def generate_dashboard(
   const activeIndustryFilter = {{}};
   const tabDepthSelectMap = {{
     basing: 'base-depth-filter',
+    reclaim50: 'reclaim50-depth-filter',
     reclaim10: 'reclaim-depth-filter',
     iporeclaim10: 'ipo-reclaim-depth-filter'
   }};
   const tabCountElMap = {{
     basing: 'basing-count',
+    reclaim50: 'reclaim50-count',
     reclaim10: 'reclaim-count',
     iporeclaim10: 'ipo-reclaim-count'
   }};
@@ -2722,7 +2825,7 @@ def generate_dashboard(
 
   // Run on load (sync chips + filters + restore active tab)
   setTimeout(() => {{
-    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
       buildIndustryChips(k);
       applyTabFilters(k);
     }});
@@ -3105,7 +3208,7 @@ def generate_dashboard(
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
   const chartsCreated = {{}};
-  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
+  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;

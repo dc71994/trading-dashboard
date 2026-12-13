@@ -15,6 +15,142 @@ except ImportError:
     MIN_INDUSTRY_STOCKS = 3
 
 
+def _detect_50_sma_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
+    """Detect textbook 50 SMA + 10/20 EMA reclaim within the last 10 sessions while still holding."""
+    empty = {
+        'Is_50_Reclaim': False,
+        'Rec50_Date': '',
+        'Rec50_Days_Ago': -1,
+        'Rec50_Prior_Gain': 0.0,
+        'Rec50_Base_DD': 0.0,
+        'Rec50_Base_Days': 0,
+        'Rec50_Below_50_Days': 0,
+        'Rec50_RVOL': 0.0,
+        'Rec50_Risk_PDL': 0.0,
+    }
+    n = len(df)
+    if n < 225 or 'Open' not in df.columns:
+        return empty
+
+    c = df['Close'].to_numpy(dtype=float)
+    o = df['Open'].to_numpy(dtype=float)
+    h = df['High'].to_numpy(dtype=float)
+    l = df['Low'].to_numpy(dtype=float)
+    v = df['Volume'].fillna(0).to_numpy(dtype=float)
+    dates = df.index
+    if hasattr(dates, 'tz') and dates.tz is not None:
+        dates = dates.tz_localize(None)
+
+    s = pd.Series(c, index=dates)
+    ema10 = s.ewm(span=10, adjust=False).mean().to_numpy()
+    ema20 = s.ewm(span=20, adjust=False).mean().to_numpy()
+    sma50 = s.rolling(50).mean().to_numpy()
+    sma200 = s.rolling(200).mean().to_numpy()
+    vs50 = pd.Series(v).rolling(50).mean().to_numpy()
+    tov20 = pd.Series(c * v).rolling(20).mean().to_numpy() / 1e7
+
+    if bench_close is not None and not bench_close.empty:
+        nf = bench_close.reindex(dates).ffill().to_numpy(dtype=float)
+        rs_line = np.where(nf > 0, c / nf, np.nan)
+        rs20 = pd.Series(rs_line).rolling(20).mean().to_numpy()
+    else:
+        rs_line = None
+        rs20 = None
+
+    for ago in range(10):
+        t = n - 1 - ago
+        if t < 225:
+            break
+        if np.isnan(sma200[t]) or np.isnan(sma50[t]) or np.isnan(vs50[t]) or vs50[t] <= 0:
+            continue
+        if c[t] < 40.0 or tov20[t] < 4.0:
+            continue
+
+        # 1. Stage-2 trend: rising 200 SMA and flat/rising 50 SMA above 200 SMA
+        if sma200[t] < sma200[t - 20] * 0.995:
+            continue
+        if sma50[t] <= sma200[t] * 1.01 or sma50[t] < sma50[t - 20] * 0.985:
+            continue
+
+        # 2. Fresh 10 + 20 + 50 Reclaim with pinched moving averages
+        if c[t] <= sma50[t] or c[t] > sma50[t] * 1.08:
+            continue
+        if c[t] <= ema10[t] or c[t] <= ema20[t]:
+            continue
+        if c[t - 1] > sma50[t - 1] * 1.005:
+            continue
+        if c[t - 1] > sma50[t - 1] and c[t - 2] > sma50[t - 2]:
+            continue
+        pinch = max(abs(ema10[t - 1] / sma50[t - 1] - 1.0), abs(ema20[t - 1] / sma50[t - 1] - 1.0))
+        if pinch > 0.07:
+            continue
+
+        # 3. Decisive green reclaim candle + volume + 5D minor pivot break
+        rng = h[t] - l[t]
+        day_gain = (c[t] / c[t - 1] - 1.0) * 100.0
+        cpos = (c[t] - l[t]) / rng if rng > 0 else 0.0
+        rvol = v[t] / vs50[t]
+        if c[t] <= o[t] or day_gain < 1.0 or cpos < 0.50 or rvol < 1.0:
+            continue
+        if c[t] <= np.max(c[t - 5 : t]):
+            continue
+
+        # 4. Coherent pullback base above 200 SMA after prior Stage-2 impulse
+        ws = max(0, t - 85)
+        peak_slice = h[ws : t - 10]
+        if len(peak_slice) == 0:
+            continue
+        peak_idx = ws + int(np.argmax(peak_slice))
+        base_days = t - peak_idx
+        if base_days < 14 or base_days > 85:
+            continue
+        base_low = float(np.min(l[peak_idx:t]))
+        if base_low <= sma200[t]:
+            continue
+        base_dd = (h[peak_idx] - base_low) / h[peak_idx] * 100.0
+        if base_dd < 8.0 or base_dd > 27.0:
+            continue
+
+        p_low = float(np.min(l[max(0, peak_idx - 125) : peak_idx + 1]))
+        prior_gain = (h[peak_idx] - p_low) / p_low * 100.0 if p_low > 0 else 0.0
+        if prior_gain < 35.0:
+            continue
+        pr_s = max(50, peak_idx - 35)
+        if float(np.mean(c[pr_s : peak_idx + 1] > sma50[pr_s : peak_idx + 1])) < 0.65:
+            continue
+
+        sub_s = max(peak_idx, t - 30)
+        below_50_days = int(np.sum(c[sub_s:t] < sma50[sub_s:t]))
+        if below_50_days < 3:
+            continue
+
+        # 5. Relative strength turning up
+        if rs_line is not None and not np.isnan(rs20[t]):
+            if rs_line[t] < rs20[t] * 0.99 and rs_line[t] <= rs_line[t - 5] * 1.01:
+                continue
+
+        # 6. Actionable hold check through latest session
+        if ago > 0:
+            if c[-1] < sma50[-1] * 0.99 or float(np.min(l[t:])) < l[t] * 0.97 or c[-1] > sma50[-1] * 1.10:
+                continue
+
+        risk_pdl = max(0.0, (c[-1] - l[t]) / c[-1] * 100.0) if c[-1] > 0 else 0.0
+        d_val = dates[t]
+        return {
+            'Is_50_Reclaim': True,
+            'Rec50_Date': d_val.strftime('%Y-%m-%d') if hasattr(d_val, 'strftime') else str(d_val)[:10],
+            'Rec50_Days_Ago': int(ago),
+            'Rec50_Prior_Gain': round(float(prior_gain), 1),
+            'Rec50_Base_DD': round(-float(base_dd), 1),
+            'Rec50_Base_Days': int(base_days),
+            'Rec50_Below_50_Days': int(below_50_days),
+            'Rec50_RVOL': round(float(rvol), 2),
+            'Rec50_Risk_PDL': round(float(risk_pdl), 1),
+        }
+
+    return empty
+
+
 def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
     """
     Calculates RS percentile rating for every stock in the given prices dictionary.
@@ -27,9 +163,11 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
         pd.DataFrame with RS percentiles and return metrics, sorted by RS_Percentile descending.
     """
     results = []
-    
-    # Optional: Calculate benchmark returns if RS spread is needed
-    # (RS spread vs Nifty wasn't in required columns, but could be useful)
+    bench_norm = None
+    if benchmark is not None and not benchmark.empty:
+        bench_norm = benchmark.dropna().sort_index()
+        if hasattr(bench_norm.index, 'tz') and bench_norm.index.tz is not None:
+            bench_norm.index = bench_norm.index.tz_localize(None)
     
     for ticker, df in prices.items():
         if df is None or df.empty or 'Close' not in df.columns or 'High' not in df.columns or 'Volume' not in df.columns:
@@ -332,6 +470,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
                                                         pb_dist_10sma = dist_10_pct
                                                         pb_vol_dry = v_dry_pb
 
+        rec50 = _detect_50_sma_reclaim(df, bench_norm)
+
         results.append({
             'Ticker': ticker,
             'Current_Price': current_price,
@@ -383,7 +523,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'PB_Base_DD': pb_base_dd,
             'PB_From_Peak': pb_from_peak,
             'PB_Dist_10SMA': pb_dist_10sma,
-            'PB_Vol_Dry': pb_vol_dry
+            'PB_Vol_Dry': pb_vol_dry,
+            **rec50
         })
 
         
@@ -397,7 +538,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'SMA_10', 'EMA_10', 'EMA_20', 'SMA_50', 'SMA_100', 'SMA_200', 'SMA_50_Rising', 'SMA_200_Rising', 'Base_Low_Price', 'Listing_Bars', 'Listing_Day_Low', 'Reclaimed_10_SMA', 'Days_Since_Peak', 'Max_Base_DD', 'Prior_Leg_Gain', 'Vol_Dry_Up',
             'Has_Breakaway_Gap', 'Is_Gap_And_Hold', 'Is_IPO_Gap', 'Gap_Days_Ago', 'Gap_Pct', 'Gap_Day_Low', 'Gap_RVOL',
             'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio',
-            'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry'
+            'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry',
+            'Is_50_Reclaim', 'Rec50_Date', 'Rec50_Days_Ago', 'Rec50_Prior_Gain', 'Rec50_Base_DD', 'Rec50_Base_Days', 'Rec50_Below_50_Days', 'Rec50_RVOL', 'Rec50_Risk_PDL'
         ])
         
     # Rank and calculate percentile (0-99)
@@ -976,4 +1118,28 @@ def find_power_base_reclaim_stocks(stock_rs: pd.DataFrame, universe: pd.DataFram
         return df
 
     df = df.sort_values(by=['PB_Imp_Gain', 'PB_Peak_RVOL'], ascending=[False, False]).reset_index(drop=True)
+    return df
+
+
+def find_reclaimed_50_sma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """
+    Finds Stage-2 stocks with strong prior advances that pulled back cleanly above the rising 200 SMA
+    and reclaimed their 50 SMA + 10/20 EMAs within the last 10 sessions while holding gains.
+    """
+    if stock_rs.empty or universe.empty:
+        return pd.DataFrame()
+
+    merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
+    if 'Is_50_Reclaim' not in merged.columns:
+        return pd.DataFrame()
+
+    df = merged[
+        (merged['Is_50_Reclaim'] == True) &
+        (merged['RS_Percentile'] >= 60) &
+        (merged['Avg_Volume'] >= 15000)
+    ].copy()
+    if df.empty:
+        return df
+
+    df = df.sort_values(by=['Rec50_Days_Ago', 'RS_Percentile'], ascending=[True, False]).reset_index(drop=True)
     return df

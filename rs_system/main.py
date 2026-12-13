@@ -35,6 +35,7 @@ from .rs_engine import (
     find_basing_stocks,
     find_launch_pad_stocks,
     find_reclaimed_10_sma_stocks,
+    find_reclaimed_50_sma_stocks,
     find_ipo_reclaimed_10_sma_stocks,
     find_breakaway_gap_stocks,
     find_gap_and_hold_stocks,
@@ -260,6 +261,7 @@ def main():
     ipo_gaps = find_ipo_gap_stocks(stock_rs, universe)
     first_consol = find_first_consolidation_stocks(stock_rs, universe)
     power_base = find_power_base_reclaim_stocks(stock_rs, universe)
+    reclaimed_50_sma = find_reclaimed_50_sma_stocks(stock_rs, universe)
 
     if args.staging:
         stock_rs.to_csv(os.path.join(out_dir, f"RS_All_Stocks_{date_stamp}.csv"), index=False)
@@ -282,6 +284,7 @@ def main():
     ipo_gaps.to_csv(os.path.join(out_dir, f'RS_IPO_Gaps_{date_stamp}.csv'), index=False)
     first_consol.to_csv(os.path.join(out_dir, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
     power_base.to_csv(os.path.join(out_dir, f'RS_Power_Base_Reclaim_{date_stamp}.csv'), index=False)
+    reclaimed_50_sma.to_csv(os.path.join(out_dir, f'RS_50_SMA_Reclaims_{date_stamp}.csv'), index=False)
 
     if not args.no_dashboard:
         html_path = generate_dashboard(
@@ -295,6 +298,7 @@ def main():
             ipo_gaps_df=ipo_gaps,
             first_consol_df=first_consol,
             power_base_df=power_base,
+            reclaimed_50_sma_df=reclaimed_50_sma,
             prices=prices,
             index_ohlcv=index_ohlcv,
             output_dir=out_dir,
