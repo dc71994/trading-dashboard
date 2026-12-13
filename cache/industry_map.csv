@@ -110,6 +110,7 @@ AGROPHOS.NS,Process Industries,Chemicals: Agricultural
 AGSTRA.NS,Commercial Services,Miscellaneous Commercial Services
 AGUL.NS,Non-Energy Minerals,Steel
 AHCL.NS,Health Technology,Pharmaceuticals: Major
+AHIMSA.NS,Process Industries,Containers/Packaging
 AHLADA.NS,Producer Manufacturing,Building Products
 AHLEAST.NS,Consumer Services,Hotels/Resorts/Cruise lines
 AHLUCONT.NS,Industrial Services,Engineering & Construction
@@ -603,7 +604,6 @@ CLEAN.NS,Process Industries,Chemicals: Specialty
 CLEANMAX.NS,Utilities,Alternative Power Generation
 CLEDUCATE.NS,Commercial Services,Miscellaneous Commercial Services
 CLSEL.NS,Process Industries,Agricultural Commodities/Milling
-CLSL.NS,Process Industries,Chemicals: Agricultural
 CMICABLES.NS,Producer Manufacturing,Electrical Products
 CMLL.NS,Energy Minerals,Coal
 CMNL.NS,Non-Energy Minerals,Steel
@@ -790,6 +790,7 @@ DREAMFOLKS.NS,Transportation,Other Transportation
 DREDGECORP.NS,Transportation,Marine Shipping
 DRONE.NS,Electronic Technology,Aerospace & Defense
 DRREDDY.NS,Health Technology,Pharmaceuticals: Major
+DRSCARGO.NS,Transportation,Trucking
 DSFCL.NS,Process Industries,Chemicals: Major Diversified
 DSKULKARNI.NS,Finance,Real Estate Development
 DSSL.NS,Technology Services,Information Technology Services
@@ -1286,7 +1287,6 @@ INDIANB.NS,Finance,Major Banks
 INDIANCARD.NS,Producer Manufacturing,Industrial Machinery
 INDIANHUME.NS,Producer Manufacturing,Building Products
 INDIASHLTR.NS,Finance,Finance/Rental/Leasing
-INDIFRA.NS,Electronic Technology,Semiconductors
 INDIGO.NS,Transportation,Airlines
 INDIGOPNTS.NS,Process Industries,Industrial Specialties
 INDIGRID.NS,Finance,Financial Conglomerates
@@ -1330,6 +1330,7 @@ INOXWIND.NS,Producer Manufacturing,Electrical Products
 INSECTICID.NS,Process Industries,Chemicals: Agricultural
 INSPIRE.NS,Consumer Services,Movies/Entertainment
 INSPIRISYS.NS,Technology Services,Information Technology Services
+INTEGRIS.NS,Health Technology,Medical Specialties
 INTELLECT.NS,Technology Services,Packaged Software
 INTENTECH.NS,Technology Services,Information Technology Services
 INTERARCH.NS,Producer Manufacturing,Building Products
@@ -2487,6 +2488,7 @@ SBICARD.NS,Finance,Finance/Rental/Leasing
 SBIFUNDS.NS,Finance,Investment Managers
 SBILIFE.NS,Finance,Life/Health Insurance
 SBIN.NS,Finance,Regional Banks
+SBTAPES.NS,Process Industries,Containers/Packaging
 SCANSTL.NS,Non-Energy Minerals,Steel
 SCHAEFFLER.NS,Producer Manufacturing,Metal Fabrication
 SCHAND.NS,Consumer Services,Publishing: Books/Magazines
@@ -2584,6 +2586,7 @@ SHREEOSFM.NS,Transportation,Other Transportation
 SHREEPUSHK.NS,Process Industries,Chemicals: Specialty
 SHREERAMA.NS,Process Industries,Containers/Packaging
 SHREESIDHI.NS,Process Industries,Agricultural Commodities/Milling
+SHREMINVIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 SHRENIK.NS,Distribution Services,Wholesale Distributors
 SHREYANIND.NS,Process Industries,Pulp & Paper
 SHRIAHIMSA.NS,Health Technology,Pharmaceuticals: Other
@@ -2630,6 +2633,7 @@ SIMPLXREA.NS,Consumer Durables,Homebuilding
 SINCLAIR.NS,Consumer Services,Hotels/Resorts/Cruise lines
 SINDHUTRAD.NS,Transportation,Air Freight/Couriers
 SINGERIND.NS,Consumer Durables,Electronics/Appliances
+SINGLON.NS,Non-Energy Minerals,Steel
 SINTERCOM.NS,Producer Manufacturing,Auto Parts: OEM
 SIRCA.NS,Process Industries,Industrial Specialties
 SIS.NS,Commercial Services,Miscellaneous Commercial Services
@@ -2638,6 +2642,7 @@ SIYSIL.NS,Process Industries,Textiles
 SJLOGISTIC.NS,Transportation,Airlines
 SJS.NS,Producer Manufacturing,Auto Parts: OEM
 SJVN.NS,Utilities,Electric Utilities
+SKCIL.NS,Non-Energy Minerals,Construction Materials
 SKFINDIA.NS,Producer Manufacturing,Metal Fabrication
 SKFINDUS.NS,Producer Manufacturing,Auto Parts: OEM
 SKIL.NS,Industrial Services,Engineering & Construction
@@ -2699,7 +2704,6 @@ SPLPETRO.NS,Process Industries,Industrial Specialties
 SPMLINFRA.NS,Industrial Services,Engineering & Construction
 SPORTKING.NS,Process Industries,Textiles
 SPPPOLY.NS,Process Industries,Textiles
-SPRL.NS,Non-Energy Minerals,Construction Materials
 SPUNWEB.NS,Process Industries,Textiles
 SRD.NS,Distribution Services,Wholesale Distributors
 SREEL.NS,Retail Trade,Apparel/Footwear Retail
@@ -2788,7 +2792,6 @@ SURAJLTD.NS,Non-Energy Minerals,Steel
 SURAKSHA.NS,Health Services,Medical/Nursing Services
 SURANASOL.NS,Electronic Technology,Semiconductors
 SURANAT&P.NS,Distribution Services,Wholesale Distributors
-SURANI.NS,Non-Energy Minerals,Steel
 SURYALA.NS,Process Industries,Textiles
 SURYALAXMI.NS,Process Industries,Textiles
 SURYAROSNI.NS,Non-Energy Minerals,Steel
@@ -2904,6 +2907,7 @@ THOMASCOTT.NS,Consumer Non-Durables,Apparel/Footwear
 THYROCARE.NS,Health Services,Medical/Nursing Services
 TI.NS,Consumer Non-Durables,Beverages: Alcoholic
 TICL.NS,Industrial Services,Engineering & Construction
+TIERAMET.NS,,
 TIGERLOGS.NS,Transportation,Air Freight/Couriers
 TIIL.NS,Producer Manufacturing,Metal Fabrication
 TIINDIA.NS,Non-Energy Minerals,Steel
@@ -2923,6 +2927,7 @@ TIRUPATIFL.NS,Producer Manufacturing,Industrial Conglomerates
 TITAGARH.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 TITAN.NS,Consumer Durables,Other Consumer Specialties
 TMB.NS,Finance,Regional Banks
+TMCINDIA.NS,Producer Manufacturing,Electrical Products
 TMCV.NS,Consumer Durables,Motor Vehicles
 TMPV.NS,Consumer Durables,Motor Vehicles
 TNPETRO.NS,Process Industries,Chemicals: Specialty
@@ -2946,6 +2951,7 @@ TRANSTEEL.NS,Producer Manufacturing,Office Equipment/Supplies
 TRANSWIND.NS,Industrial Services,Engineering & Construction
 TRANSWORLD.NS,Transportation,Marine Shipping
 TRAVELFOOD.NS,Consumer Services,Restaurants
+TRAVELPLUS.NS,Consumer Services,Hotels/Resorts/Cruise lines
 TREEHOUSE.NS,Consumer Services,Other Consumer Services
 TREJHARA.NS,Technology Services,Information Technology Services
 TREL.NS,Finance,Real Estate Development
