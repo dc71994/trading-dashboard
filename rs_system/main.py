@@ -186,7 +186,14 @@ def main():
         index_ohlcv, index_meta = {}, {}
     else:
         print(f"\n[4/6] Loading {len(config.NSE_TRACKED_INDICES)} NSE Sectoral, Thematic & Market-Cap indices...")
-        sector_prices, index_ohlcv, index_meta = fetch_nse_indices_cached(benchmark)
+        sector_prices, index_ohlcv, index_meta = fetch_nse_indices_cached(benchmark, universe=universe)
+        # Keep Nifty 50 benchmark aligned with official NSE close if Yahoo ^NSEI lags
+        nifty_nse = sector_prices.get("Nifty 50")
+        b_max = pd.Timestamp(benchmark.index.max())
+        if b_max.tzinfo is not None:
+            b_max = b_max.tz_convert('Asia/Kolkata').tz_localize(None)
+        if nifty_nse is not None and not nifty_nse.empty and nifty_nse.index.max() > b_max.normalize():
+            benchmark = nifty_nse
     print(f"  ✓ {len(sector_prices)} indices loaded")
 
     # ── Step 5: Calculate RS Metrics ────────────────────────────────

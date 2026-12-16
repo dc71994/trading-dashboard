@@ -189,10 +189,40 @@ def fetch_benchmark(symbol: str = '^NSEI', period: str = '1y') -> pd.Series:
     return pd.Series(dtype=float)
 
 
+def _infer_tv_latest_date(universe: pd.DataFrame) -> pd.Timestamp:
+    """Return the modal NSE trading date from TradingView TV_Time, capped at today IST."""
+    if universe is None or universe.empty or 'TV_Time' not in universe.columns:
+        return None
+    ts_vals = pd.to_numeric(universe['TV_Time'], errors='coerce').dropna()
+    if ts_vals.empty:
+        return None
+    dt_vals = pd.to_datetime(ts_vals, unit='s', utc=True).dt.tz_convert('Asia/Kolkata').dt.tz_localize(None).dt.normalize()
+    today_ist = pd.Timestamp.now(tz='Asia/Kolkata').tz_localize(None).normalize()
+    dt_vals = dt_vals[dt_vals <= today_ist]
+    if dt_vals.empty:
+        return None
+    return dt_vals.mode().iloc[0]
+
+
+def _resolve_target_dates(benchmark: pd.Series, universe: pd.DataFrame = None, max_bars: int = 280) -> list:
+    """Combine benchmark dates with any newer weekdays up to TradingView's latest session."""
+    b_idx = pd.to_datetime(benchmark.index)
+    if b_idx.tz is not None:
+        b_idx = b_idx.tz_convert('Asia/Kolkata').tz_localize(None)
+    dates_set = {d.normalize() for d in b_idx}
+    bench_max = max(dates_set) if dates_set else None
+    tv_latest = _infer_tv_latest_date(universe)
+    if tv_latest is not None and (bench_max is None or tv_latest > bench_max):
+        start_ext = (bench_max + pd.Timedelta(days=1)) if bench_max is not None else (tv_latest - pd.Timedelta(days=14))
+        for d in pd.bdate_range(start_ext, tv_latest)[-10:]:
+            dates_set.add(d.normalize())
+    return sorted(dates_set)[-max_bars:]
+
+
 def backfill_missing_latest_bars(prices: dict, universe: pd.DataFrame, benchmark: pd.Series) -> int:
     """
     Appends the latest NSE trading-day OHLCV bar from TradingView when Yahoo Finance
-    returns NaN/lags behind the benchmark's latest session date.
+    returns NaN/lags behind the latest NSE session date.
     """
     if not prices or universe is None or universe.empty or benchmark is None or benchmark.empty:
         return 0
@@ -204,6 +234,8 @@ def backfill_missing_latest_bars(prices: dict, universe: pd.DataFrame, benchmark
     if bench_latest.tzinfo is not None:
         bench_latest = bench_latest.tz_convert('Asia/Kolkata').tz_localize(None)
     bench_latest = bench_latest.normalize()
+    tv_latest = _infer_tv_latest_date(universe)
+    target_latest = max(bench_latest, tv_latest) if tv_latest is not None else bench_latest
 
     tv_lookup = universe.set_index('Ticker')
     patched = 0
@@ -221,7 +253,7 @@ def backfill_missing_latest_bars(prices: dict, universe: pd.DataFrame, benchmark
             continue
 
         tv_dt = pd.to_datetime(float(tv_ts), unit='s', utc=True).tz_convert('Asia/Kolkata').tz_localize(None).normalize()
-        if tv_dt > bench_latest:
+        if tv_dt > target_latest:
             continue
 
         df_last = pd.Timestamp(df.index.max())
@@ -351,10 +383,8 @@ def fetch_prices_cached(
             print(f"  ⚠ Could not read OHLCV cache ({e}); rebuilding fresh...")
             store = {}
 
-    bench_latest = pd.Timestamp(benchmark.index.max())
-    if bench_latest.tzinfo is not None:
-        bench_latest = bench_latest.tz_convert('Asia/Kolkata').tz_localize(None)
-    bench_latest = bench_latest.normalize()
+    target_dates = _resolve_target_dates(benchmark, universe, max_bars)
+    target_latest = target_dates[-1] if target_dates else pd.Timestamp.now(tz='Asia/Kolkata').tz_localize(None).normalize()
 
     today_str = pd.Timestamp.now().strftime('%Y-%m-%d')
     meta = store.get('__meta__', {}) if isinstance(store.get('__meta__'), dict) else {}
@@ -386,13 +416,8 @@ def fetch_prices_cached(
         # Catch up any date between the most common latest cached date and bench_latest
         if sample_max_dates:
             median_last = pd.Series(sample_max_dates).mode().iloc[0]
-            if median_last < bench_latest:
-                # Use benchmark index dates strictly > median_last up to bench_latest
-                b_idx = pd.to_datetime(benchmark.index)
-                if b_idx.tz is not None:
-                    b_idx = b_idx.tz_convert('Asia/Kolkata').tz_localize(None)
-                b_idx = b_idx.normalize()
-                missed_dates = sorted({d for d in b_idx if median_last < d <= bench_latest})[-10:]
+            if median_last < target_latest:
+                missed_dates = [d for d in target_dates if median_last < d <= target_latest][-10:]
                 if missed_dates:
                     nse_sess = _new_nse_session()
                     bhav_applied = 0
@@ -453,8 +478,8 @@ def fetch_prices_cached(
         store[t] = trimmed
     _atomic_save_pickle(store, cache_file)
 
-    on_latest = sum(1 for df in prices.values() if not df.empty and df.index.max().normalize() >= bench_latest)
-    print(f"  ✓ Cache ready: {len(prices)} stocks ({on_latest}/{len(prices)} on {bench_latest.strftime('%Y-%m-%d')}, TV filled {tv_patched})")
+    on_latest = sum(1 for df in prices.values() if not df.empty and df.index.max().normalize() >= target_latest)
+    print(f"  ✓ Cache ready: {len(prices)} stocks ({on_latest}/{len(prices)} on {target_latest.strftime('%Y-%m-%d')}, TV filled {tv_patched})")
     return prices
 
 
@@ -492,7 +517,7 @@ def _parse_ind_close_csv(content: bytes, tracked_map: dict, target_date: pd.Time
     return rows_out
 
 
-def fetch_nse_indices_cached(benchmark: pd.Series, cache_path: str = None) -> tuple:
+def fetch_nse_indices_cached(benchmark: pd.Series, cache_path: str = None, universe: pd.DataFrame = None) -> tuple:
     """
     Fetches and incrementally caches official NSE Broad, Sectoral, Thematic, and Factor indices
     from ind_close_all daily archives + live breadth from nseindia.com/api/allIndices.
@@ -514,10 +539,7 @@ def fetch_nse_indices_cached(benchmark: pd.Series, cache_path: str = None) -> tu
         except Exception:
             store = {}
 
-    b_idx = pd.to_datetime(benchmark.index)
-    if b_idx.tz is not None:
-        b_idx = b_idx.tz_convert('Asia/Kolkata').tz_localize(None)
-    target_dates = sorted({d.normalize() for d in b_idx})[-getattr(config, 'CACHE_MAX_BARS', 280):]
+    target_dates = _resolve_target_dates(benchmark, universe, getattr(config, 'CACHE_MAX_BARS', 280))
 
     # Determine which dates are missing from the index cache
     cached_dates = set()
