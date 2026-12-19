@@ -3101,3 +3101,88 @@ Date,Industry,Rank,Median_RS,Pct_Above_10MA
 2026-12-16,Tobacco,83,17.0,0.0
 2026-12-16,Homebuilding,84,12.5,25.0
 2026-12-16,Semiconductors,85,10.0,9.090909090909092
+2026-12-19,Biotechnology,1,89.5,100.0
+2026-12-19,Pharmaceuticals: Other,2,76.5,83.33333333333334
+2026-12-19,Medical Specialties,3,79.0,57.14285714285714
+2026-12-19,Electronic Components,4,81.5,50.0
+2026-12-19,Pharmaceuticals: Major,5,75.5,62.82051282051282
+2026-12-19,Textiles,6,81.5,50.0
+2026-12-19,Major Banks,7,71.0,38.88888888888889
+2026-12-19,Metal Fabrication,8,74.0,61.53846153846154
+2026-12-19,Hospital/Nursing Management,9,73.0,55.00000000000001
+2026-12-19,Aerospace & Defense,10,70.5,50.0
+2026-12-19,Movies/Entertainment,11,73.0,33.33333333333333
+2026-12-19,Medical/Nursing Services,12,68.5,80.0
+2026-12-19,Chemicals: Major Diversified,13,66.5,41.66666666666667
+2026-12-19,Specialty Stores,14,66.5,50.0
+2026-12-19,Electronics Distributors,15,75.5,25.0
+2026-12-19,Hotels/Resorts/Cruise lines,16,62.0,38.88888888888889
+2026-12-19,Auto Parts: OEM,17,63.0,38.297872340425535
+2026-12-19,Financial Conglomerates,18,55.0,66.66666666666666
+2026-12-19,Apparel/Footwear,19,59.0,52.94117647058824
+2026-12-19,Electronic Production Equipment,20,65.0,60.0
+2026-12-19,Investment Banks/Brokers,21,66.0,47.82608695652174
+2026-12-19,Motor Vehicles,22,60.5,35.714285714285715
+2026-12-19,Other Consumer Specialties,23,63.5,30.0
+2026-12-19,Information Technology Services,24,63.0,33.33333333333333
+2026-12-19,Trucks/Construction/Farm Machinery,25,51.5,33.33333333333333
+2026-12-19,Airlines,26,53.0,33.33333333333333
+2026-12-19,Oilfield Services/Equipment,27,66.0,33.33333333333333
+2026-12-19,Real Estate Development,28,55.0,23.076923076923077
+2026-12-19,Investment Managers,29,52.0,60.0
+2026-12-19,Packaged Software,30,52.0,36.11111111111111
+2026-12-19,Other Transportation,31,45.5,25.0
+2026-12-19,Household/Personal Care,32,58.5,16.666666666666664
+2026-12-19,Telecommunications Equipment,33,40.0,40.0
+2026-12-19,Marine Shipping,34,60.0,0.0
+2026-12-19,Electronics/Appliances,35,55.0,75.0
+2026-12-19,Restaurants,36,62.0,42.857142857142854
+2026-12-19,Beverages: Alcoholic,37,58.5,0.0
+2026-12-19,Air Freight/Couriers,38,45.0,55.55555555555556
+2026-12-19,Wireless Telecommunications,39,51.0,0.0
+2026-12-19,Data Processing Services,40,57.0,33.33333333333333
+2026-12-19,Containers/Packaging,41,59.0,30.76923076923077
+2026-12-19,Food: Meat/Fish/Dairy,42,53.0,42.857142857142854
+2026-12-19,Life/Health Insurance,43,60.0,66.66666666666666
+2026-12-19,Miscellaneous Commercial Services,44,49.0,37.5
+2026-12-19,Gas Distributors,45,45.0,33.33333333333333
+2026-12-19,Automotive Aftermarket,46,62.0,20.0
+2026-12-19,Coal,47,49.0,50.0
+2026-12-19,Internet Retail,48,49.0,75.0
+2026-12-19,Industrial Machinery,49,48.0,50.0
+2026-12-19,Internet Software/Services,50,47.0,54.54545454545454
+2026-12-19,Home Furnishings,51,45.0,33.33333333333333
+2026-12-19,Agricultural Commodities/Milling,52,47.0,24.0
+2026-12-19,Industrial Specialties,53,53.5,33.33333333333333
+2026-12-19,Office Equipment/Supplies,54,37.0,20.0
+2026-12-19,Steel,55,47.0,44.44444444444444
+2026-12-19,Integrated Oil,56,53.0,20.0
+2026-12-19,Electronic Equipment/Instruments,57,56.0,66.66666666666666
+2026-12-19,Regional Banks,58,46.0,12.5
+2026-12-19,Food: Specialty/Candy,59,45.0,46.666666666666664
+2026-12-19,Other Consumer Services,60,42.5,25.0
+2026-12-19,Chemicals: Specialty,61,42.5,26.923076923076923
+2026-12-19,Multi-Line Insurance,62,43.0,75.0
+2026-12-19,Electrical Products,63,35.0,37.735849056603776
+2026-12-19,Oil Refining/Marketing,64,44.5,16.666666666666664
+2026-12-19,Aluminum,65,22.5,50.0
+2026-12-19,Wholesale Distributors,66,27.5,31.25
+2026-12-19,Apparel/Footwear Retail,67,25.0,30.76923076923077
+2026-12-19,Major Telecommunications,68,30.0,20.0
+2026-12-19,Finance/Rental/Leasing,69,27.0,39.285714285714285
+2026-12-19,Electric Utilities,70,33.0,42.10526315789473
+2026-12-19,Miscellaneous Manufacturing,71,28.0,12.5
+2026-12-19,Chemicals: Agricultural,72,26.0,44.0
+2026-12-19,Engineering & Construction,73,28.5,26.923076923076923
+2026-12-19,Forest Products,74,37.5,25.0
+2026-12-19,Building Products,75,37.0,46.15384615384615
+2026-12-19,Industrial Conglomerates,76,37.0,0.0
+2026-12-19,Other Metals/Minerals,77,18.0,44.44444444444444
+2026-12-19,Pulp & Paper,78,27.0,0.0
+2026-12-19,Tobacco,79,26.0,66.66666666666666
+2026-12-19,Construction Materials,80,21.0,14.285714285714285
+2026-12-19,Electronics/Appliance Stores,81,22.0,33.33333333333333
+2026-12-19,Alternative Power Generation,82,21.5,40.0
+2026-12-19,Food: Major Diversified,83,19.5,50.0
+2026-12-19,Homebuilding,84,13.5,25.0
+2026-12-19,Semiconductors,85,10.5,20.0

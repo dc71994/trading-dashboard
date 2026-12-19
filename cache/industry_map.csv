@@ -57,8 +57,9 @@ ACGL.NS,Producer Manufacturing,Auto Parts: OEM
 ACI.NS,Process Industries,Chemicals: Major Diversified
 ACL.NS,Non-Energy Minerals,Construction Materials
 ACMESOLAR.NS,Industrial Services,Engineering & Construction
-ACOL.NS,,
+ACOL.NS,Consumer Durables,Other Consumer Specialties
 ACSTECH.NS,Process Industries,Textiles
+ACTIVEINFR.NS,Industrial Services,Engineering & Construction
 ACUTAAS.NS,Health Technology,Pharmaceuticals: Major
 ADANIENSOL.NS,Utilities,Electric Utilities
 ADANIENT.NS,Distribution Services,Wholesale Distributors
@@ -176,7 +177,6 @@ AMBUJACEM.NS,Non-Energy Minerals,Construction Materials
 AMCL.NS,Non-Energy Minerals,Aluminum
 AMDIND.NS,Producer Manufacturing,Miscellaneous Manufacturing
 AMEYA.NS,Producer Manufacturing,Industrial Machinery
-AMIABLE.NS,Transportation,Air Freight/Couriers
 AMJLAND.NS,Finance,Real Estate Development
 AMNPLST.NS,Process Industries,Chemicals: Specialty
 AMRUTANJAN.NS,Health Technology,Pharmaceuticals: Other
@@ -231,7 +231,7 @@ ARCHIES.NS,Retail Trade,Specialty Stores
 ARCIIL.NS,Non-Energy Minerals,Steel
 ARCIL.NS,Commercial Services,Miscellaneous Commercial Services
 ARCL.NS,Process Industries,Chemicals: Specialty
-ARCOTECH.NS,,
+ARCOTECH.NS,Producer Manufacturing,Metal Fabrication
 ARDEE.NS,Non-Energy Minerals,Other Metals/Minerals
 ARE&M.NS,Producer Manufacturing,Electrical Products
 ARENTERP.NS,Non-Energy Minerals,Construction Materials
@@ -303,6 +303,7 @@ ATLANTAELE.NS,Producer Manufacturing,Electrical Products
 ATLASCYCLE.NS,Consumer Durables,Motor Vehicles
 ATLPP.E1.NS,Transportation,Marine Shipping
 ATMASTCO.NS,Producer Manufacturing,Metal Fabrication
+ATOMBERG.NS,Consumer Durables,Electronics/Appliances
 ATUL.NS,Process Industries,Chemicals: Agricultural
 ATULAUTO.NS,Consumer Durables,Motor Vehicles
 AUBANK.NS,Finance,Regional Banks
@@ -934,6 +935,7 @@ FEL.NS,Process Industries,Textiles
 FELDVR.NS,Process Industries,Textiles
 FELIX.NS,Industrial Services,Environmental Services
 FERMENTA.NS,Health Technology,Biotechnology
+FIBE.NS,Technology Services,Packaged Software
 FIBERWEB.NS,Producer Manufacturing,Industrial Conglomerates
 FIDEL.NS,Technology Services,Information Technology Services
 FIEMIND.NS,Producer Manufacturing,Auto Parts: OEM
@@ -1279,7 +1281,7 @@ IMFA.NS,Non-Energy Minerals,Other Metals/Minerals
 IMPAL.NS,Distribution Services,Wholesale Distributors
 IMPEXFERRO.NS,Non-Energy Minerals,Other Metals/Minerals
 INA.NS,Electronic Technology,Semiconductors
-INCRDFIN.NS,,
+INCRDFIN.NS,Finance,Investment Managers
 INCREDIBLE.NS,Non-Energy Minerals,Steel
 INDBANK.NS,Finance,Investment Banks/Brokers
 INDGN.NS,Health Technology,Pharmaceuticals: Major
@@ -1353,7 +1355,6 @@ IPL.NS,Process Industries,Chemicals: Agricultural
 IPRINGLTD.NS,Producer Manufacturing,Industrial Conglomerates
 IPSL.NS,Commercial Services,Personnel Services
 IRB.NS,Industrial Services,Engineering & Construction
-IRBIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 IRCON.NS,Industrial Services,Engineering & Construction
 IRCTC.NS,Consumer Services,Other Consumer Services
 IREDA.NS,Finance,Finance/Rental/Leasing
@@ -1385,7 +1386,6 @@ JAGRAN.NS,Consumer Services,Publishing: Newspapers
 JAGSNPHARM.NS,Health Technology,Pharmaceuticals: Generic
 JAIBALAJI.NS,Non-Energy Minerals,Steel
 JAICORPLTD.NS,Process Industries,Containers/Packaging
-JAINAM.NS,Producer Manufacturing,Metal Fabrication
 JAINIK.NS,Non-Energy Minerals,Aluminum
 JAINREC.NS,Non-Energy Minerals,Other Metals/Minerals
 JAIPURKURT.NS,Consumer Non-Durables,Apparel/Footwear
@@ -1571,6 +1571,7 @@ KRISHANA.NS,Process Industries,Chemicals: Agricultural
 KRISHCA.NS,Producer Manufacturing,Metal Fabrication
 KRISHIVAL.NS,Process Industries,Agricultural Commodities/Milling
 KRISHNADEF.NS,Electronic Technology,Aerospace & Defense
+KRISHNAGVK.NS,Consumer Services,Hotels/Resorts/Cruise lines
 KRITI.NS,Producer Manufacturing,Miscellaneous Manufacturing
 KRITIKA.NS,Producer Manufacturing,Metal Fabrication
 KRITINUT.NS,Process Industries,Agricultural Commodities/Milling
@@ -1599,6 +1600,7 @@ LAHOTIOV.NS,Process Industries,Textiles
 LAKPRE.NS,Producer Manufacturing,Metal Fabrication
 LAKSHMIMIL.NS,Process Industries,Textiles
 LAKSHYA.NS,Industrial Services,Engineering & Construction
+LALBABA.NS,Non-Energy Minerals,Steel
 LALITHAA.NS,Retail Trade,Specialty Stores
 LALPATHLAB.NS,Health Services,Medical/Nursing Services
 LAMBODHARA.NS,Process Industries,Textiles
@@ -1766,7 +1768,6 @@ MCLEODRUSS.NS,Consumer Non-Durables,Food: Specialty/Candy
 MCLOUD.NS,Technology Services,Information Technology Services
 MCON.NS,Non-Energy Minerals,Construction Materials
 MCX.NS,Finance,Investment Banks/Brokers
-MDL.NS,Consumer Durables,Home Furnishings
 MEDANTA.NS,Health Services,Hospital/Nursing Management
 MEDIASSIST.NS,Finance,Investment Managers
 MEDICAMEQ.NS,Health Technology,Pharmaceuticals: Major
@@ -2217,6 +2218,7 @@ PRIMESECU.NS,Finance,Investment Banks/Brokers
 PRIMO.NS,Process Industries,Chemicals: Specialty
 PRINCEPIPE.NS,Producer Manufacturing,Industrial Machinery
 PRIORITY.NS,Consumer Durables,Other Consumer Specialties
+PRISMOYO.NS,Technology Services,Internet Software/Services
 PRISMX.NS,Commercial Services,Miscellaneous Commercial Services
 PRITI.NS,Consumer Durables,Home Furnishings
 PRITIKA.NS,Producer Manufacturing,Auto Parts: OEM
@@ -2837,7 +2839,6 @@ SYSTMTXC.NS,Finance,Investment Banks/Brokers
 TAALTECH.NS,Transportation,Airlines
 TAC.NS,Technology Services,Packaged Software
 TAINWALCHM.NS,Process Industries,Containers/Packaging
-TAJGVK.NS,Consumer Services,Hotels/Resorts/Cruise lines
 TAKE.NS,Technology Services,Information Technology Services
 TALBROAUTO.NS,Producer Manufacturing,Industrial Machinery
 TAMBOLIIN.NS,Finance,Investment Banks/Brokers
@@ -2888,6 +2889,7 @@ TECHNVISN.NS,Technology Services,Data Processing Services
 TECILCHEM.NS,Process Industries,Chemicals: Major Diversified
 TEGA.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 TEJA.NS,Industrial Services,Engineering & Construction
+TEJASCARGO.NS,Transportation,Air Freight/Couriers
 TEJASNET.NS,Electronic Technology,Telecommunications Equipment
 TEMBO.NS,Producer Manufacturing,Metal Fabrication
 TEMPSENS.NS,Electronic Technology,Electronic Equipment/Instruments
@@ -3085,7 +3087,7 @@ VENUSREM.NS,Health Technology,Pharmaceuticals: Major
 VERA.NS,Process Industries,Textiles
 VERANDA.NS,Commercial Services,Miscellaneous Commercial Services
 VERITAAS.NS,Commercial Services,Advertising/Marketing Services
-VERITASFIN.NS,,
+VERITASFIN.NS,Finance,Finance/Rental/Leasing
 VERTIS.NS,Miscellaneous,Investment Trusts/Mutual Funds
 VERTOZ.NS,Commercial Services,Advertising/Marketing Services
 VESUVIUS.NS,Non-Energy Minerals,Construction Materials
