@@ -1011,7 +1011,7 @@ def generate_dashboard(
                 <div class="chart-card-canvas" id="chart-reclaim50-{ticker_clean}"></div>
             </div>"""
 
-    # ── Build DV-RS > 200 SMA rows & cards ──
+    # ── Build Awakening Movers (Dormant -> RS & HVE Turnaround) rows & cards ──
     rs200_rows = ""
     rs200_cards = ""
     rs200_count = 0
@@ -1023,24 +1023,19 @@ def generate_dashboard(
             rs_val = int(row.get('RS_Percentile', 0))
             pct_high = row.get('Pct_From_High', 0)
             ind_name = row.get('Industry', 'Unknown')
-            cross_date = str(row.get('RS200_Cross_Date', '—'))
-            days_ago = int(row.get('RS200_Days_Ago', 0))
+            cross_date = str(row.get('RS200_Cross_Date', '') or '—')
             dist_200 = float(row.get('RS200_Dist_Pct', 0))
             pre_below = int(row.get('RS200_Pre_Below', 0))
-            ma1_cross = bool(row.get('RS200_MA1_Cross', False))
-            nh_before = bool(row.get('RS200_NH_Before_Price', False))
-            sma200_val = row.get('SMA_200')
-            above_p200 = pd.notna(sma200_val) and price > float(sma200_val)
-            ago_txt = "Today" if days_ago == 0 else f"{days_ago}d ago"
+            rs_roc_1m = float(row.get('RS_ROC_1M', 0))
+            max_rv20 = float(row.get('Max_RVOL_20D', 0))
+            phase = str(row.get('RS200_Phase', ''))
+            r_1m = float(row.get('Return_1M', 0))
+            r_1w = float(row.get('Return_1W', 0))
 
-            badges = []
-            if ma1_cross:
-                badges.append('<span style="color:#00e676;font-size:11px;font-weight:600;">20/200X</span>')
-            if nh_before:
-                badges.append('<span style="color:#e879f9;font-size:11px;font-weight:600;">RS NH&lt;Px</span>')
-            if above_p200:
-                badges.append('<span style="color:#38bdf8;font-size:11px;">P&gt;200</span>')
-            signals_html = " · ".join(badges) if badges else "—"
+            phase_color = '#e879f9' if phase == 'PRE-200RS' else ('#00e676' if phase == 'FRESH<=5d' else '#38bdf8')
+            phase_html = f'<span style="color:{phase_color};font-family:var(--mono);font-size:11px;font-weight:600;">{phase}</span>'
+            if cross_date and cross_date != '—':
+                phase_html += f' <span style="color:var(--text-muted);font-size:11px;">({cross_date})</span>'
 
             rs200_rows += f"""
             <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{row.get('Max_Base_DD', 0):.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
@@ -1049,12 +1044,13 @@ def generate_dashboard(
                 <td class="industry-cell">{ind_name}</td>
                 <td>{row.get('Sector', '—')}</td>
                 <td>₹{_format_num(price)}</td>
-                <td style="font-family:var(--mono); color:var(--cyan);">{cross_date} <span style="color:var(--text-muted);font-size:11px;">({ago_txt})</span></td>
-                <td style="color:#00e676; font-family:var(--mono); font-weight:600;">+{dist_200:.2f}%</td>
-                <td style="font-family:var(--mono);">{pre_below}/20d</td>
-                <td>{signals_html}</td>
-                <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
-                <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
+                <td>{phase_html}</td>
+                <td style="color:#00e676; font-family:var(--mono); font-weight:600;">+{rs_roc_1m:.1f}%</td>
+                <td style="color:{_rs_color(dist_200, True)}; font-family:var(--mono);">{dist_200:+.1f}%</td>
+                <td style="color:#ffee58; font-family:var(--mono); font-weight:600;">{max_rv20:.1f}x</td>
+                <td style="font-family:var(--mono);">{pre_below}/50d</td>
+                <td style="color:{_rs_color(r_1w, True)}">{_format_num(r_1w)}%</td>
+                <td style="color:{_rs_color(r_1m, True)}">{_format_num(r_1m)}%</td>
                 <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
                 <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
             </tr>"""
@@ -1068,7 +1064,7 @@ def generate_dashboard(
                         </div>
                         {_card_actions_html('rs200', ticker_clean)}
                     </div>
-                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{cross_date}</strong> ({ago_txt})</span><span>RS vs 200: <strong style="color:#00e676;">+{dist_200:.2f}%</strong> · {pre_below}/20d below</span></div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:{phase_color};">{phase}</strong></span><span>1M <strong style="color:#00e676;">+{r_1m:.1f}%</strong> · RS ROC +{rs_roc_1m:.0f}% · {max_rv20:.1f}x</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-rs200-{ticker_clean}"></div>
             </div>"""
@@ -1946,7 +1942,7 @@ def generate_dashboard(
       <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
-      <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">RS &gt; 200MA <span class="tab-count">{rs200_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">Awakening Movers <span class="tab-count">{rs200_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
       <button class="tab-btn" data-tab="iporeclaim10" onclick="showTab('iporeclaim10', this)">IPO 10 SMA <span class="tab-count">{ipo_reclaimed_10_sma_count}</span></button>
       <span class="tab-group-sep"></span>
@@ -2382,14 +2378,14 @@ def generate_dashboard(
     </div>
   </div>
 
-  <!-- Tab: DV-RS Line Above 200 SMA -->
+  <!-- Tab: Awakening Movers (Dormant -> High RS + ROC + HVE) -->
   <div id="tab-rs200" class="tab-panel">
     <div class="section">
       <div class="panel-header-card">
         <div class="title-band">
           <div class="title-band-left">
             <span class="section-num">08</span>
-            <span class="section-title">DV-RS Line Crossed Above Its Own 200 SMA</span>
+            <span class="section-title">Awakening Movers (Dormant → High RS + Rate-of-Change)</span>
             <span class="count-pill" id="count-badge-rs200">{rs200_count}</span>
           </div>
           <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-rs200')">
@@ -2409,12 +2405,13 @@ def generate_dashboard(
               <th>Industry</th>
               <th>Sector</th>
               <th>Price</th>
-              <th>Cross Date</th>
-              <th>Dist vs RS 200</th>
-              <th>Pre-Below (20d)</th>
-              <th>DV-RS Signals</th>
+              <th>Phase (RS200 Cross)</th>
+              <th>RS 1M ROC</th>
+              <th>vs RS 200</th>
+              <th>Max 20D RVOL</th>
+              <th>Pre-Below (50d)</th>
+              <th>1W</th>
               <th>1M</th>
-              <th>3M</th>
               <th>RS</th>
               <th>Avg Vol</th>
             </tr>
@@ -2808,7 +2805,7 @@ def generate_dashboard(
       {{ id: 'table-basing', tag: '03. BASING SETUPS' }},
       {{ id: 'table-launchpad', tag: '04. LAUNCH PADS' }},
       {{ id: 'table-reclaim50', tag: '05. 50 SMA RECLAIM' }},
-      {{ id: 'table-rs200', tag: '06. DV-RS ABOVE 200 SMA' }},
+      {{ id: 'table-rs200', tag: '06. AWAKENING MOVERS' }},
       {{ id: 'table-reclaim10', tag: '07. 10 SMA RECLAIM' }},
       {{ id: 'table-iporeclaim10', tag: '08. IPO 10 SMA RECLAIM' }},
       {{ id: 'table-breakaway', tag: '09. BREAKAWAY GAPS' }},

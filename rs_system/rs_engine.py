@@ -152,7 +152,7 @@ def _detect_50_sma_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
 
 
 def _detect_dv_rs_200_cross(df: pd.DataFrame, bench_close: pd.Series) -> dict:
-    """Detect DV-RS Line ((Close / Nifty50) * 1000 + 30) crossing above its own 200 SMA."""
+    """Detect dormant/underperforming stocks waking up with strong RS & price ROC + 3x+ RVOL."""
     empty = {
         'Is_RS_Above_200MA': False,
         'RS200_Cross_Date': '',
@@ -161,70 +161,116 @@ def _detect_dv_rs_200_cross(df: pd.DataFrame, bench_close: pd.Series) -> dict:
         'RS200_Pre_Below': 0,
         'RS200_MA1_Cross': False,
         'RS200_NH_Before_Price': False,
+        'RS_ROC_1M': 0.0,
+        'Max_RVOL_20D': 0.0,
+        'RS200_Phase': '',
     }
     if df is None or len(df) < 210 or bench_close is None or bench_close.empty:
         return empty
 
     c = df['Close'].astype(float).copy()
+    v = df['Volume'].fillna(0).astype(float).copy()
     idx = pd.to_datetime(c.index)
     if idx.tz is not None:
         idx = idx.tz_convert('Asia/Kolkata').tz_localize(None)
     c.index = idx.normalize()
+    v.index = c.index
     c = c[~c.index.duplicated(keep='last')].sort_index()
+    v = v[~v.index.duplicated(keep='last')].sort_index()
 
     nf = bench_close.reindex(c.index).ffill()
     valid = nf.notna() & (nf > 0)
     c = c[valid]
+    v = v[valid]
     nf = nf[valid]
     if len(c) < 210:
         return empty
 
-    rs = (c / nf) * 1000.0 + 30.0
-    rs_ma1 = rs.rolling(20).mean().to_numpy()
-    rs_ma2 = rs.rolling(200).mean().to_numpy()
-    price_50 = c.rolling(50).mean().to_numpy()
+    ratio = c / nf
+    rs = ratio * 1000.0 + 30.0
+    rs_ma1 = rs.rolling(20).mean()
+    rs_ma2 = rs.rolling(200).mean()
+    price_50 = c.rolling(50).mean()
+    price_200 = c.rolling(200).mean()
+    vol_sma50 = v.rolling(50).mean()
+
+    if (
+        pd.isna(rs_ma2.iloc[-1])
+        or pd.isna(rs_ma1.iloc[-1])
+        or pd.isna(price_50.iloc[-1])
+        or pd.isna(price_200.iloc[-1])
+        or pd.isna(vol_sma50.iloc[-1])
+        or vol_sma50.iloc[-1] <= 0
+    ):
+        return empty
+
+    # 1. Dormancy in [-65:-15] bars: below RS 200 SMA &/or Price 200 SMA, or tight sleepy coil
+    pre_rs_below = int((rs.iloc[-65:-15] < rs_ma2.iloc[-65:-15]).dropna().sum())
+    pre_p_below = int((c.iloc[-65:-15] < price_200.iloc[-65:-15]).dropna().sum())
+    dorm_c = c.iloc[max(0, len(c) - 126):-22]
+    dorm_rng = float((dorm_c.max() / dorm_c.min() - 1.0) * 100.0) if len(dorm_c) > 10 else 999.0
+    was_dormant = (pre_rs_below >= 25) or (pre_p_below >= 25) or (dorm_rng <= 22.0 and pre_rs_below >= 15)
+    if not (was_dormant and pre_rs_below >= 15):
+        return empty
+
+    # 2. Sharp sudden Rate of Change on both Price & un-offset RS Ratio
+    ret_1w = (float(c.iloc[-1]) / float(c.iloc[-6]) - 1.0) * 100.0
+    ret_2w = (float(c.iloc[-1]) / float(c.iloc[-11]) - 1.0) * 100.0
+    ret_1m = (float(c.iloc[-1]) / float(c.iloc[-22]) - 1.0) * 100.0
+    rs_roc_1m = (float(ratio.iloc[-1]) / float(ratio.iloc[-22]) - 1.0) * 100.0
+    if ret_1m < 14.0 or ret_2w < 11.0 or ret_1w < 6.0 or rs_roc_1m < 10.0:
+        return empty
+
+    # 3. Trend & RS turn confirmed, plus >= 3.0x institutional volume footprint in last 20d
+    if float(c.iloc[-1]) <= float(price_50.iloc[-1]) or float(c.iloc[-1]) <= float(price_200.iloc[-1]):
+        return empty
+    if float(rs.iloc[-1]) <= float(rs_ma1.iloc[-1]):
+        return empty
+    max_rv20 = float((v.iloc[-20:] / vol_sma50.iloc[-20:].replace(0, np.nan)).max())
+    if np.isnan(max_rv20) or max_rv20 < 3.0:
+        return empty
+
     rs_v = rs.to_numpy()
+    m1_v = rs_ma1.to_numpy()
+    m2_v = rs_ma2.to_numpy()
     p_v = c.to_numpy()
     n = len(rs_v)
+    rs_vs_200 = (rs_v[-1] / m2_v[-1] - 1.0) * 100.0
 
-    if np.isnan(rs_ma2[-1]) or np.isnan(rs_ma1[-1]) or np.isnan(price_50[-1]):
-        return empty
-    # Must hold above RS 200 SMA, above RS 20 SMA (blue line), and above Price 50 SMA today
-    if rs_v[-1] <= rs_ma2[-1] or rs_v[-1] <= rs_ma1[-1] or p_v[-1] <= price_50[-1]:
-        return empty
+    # Locate most recent RS > 200 SMA crossover (if already crossed)
+    cross_date = ''
+    days_ago = -1
+    if rs_vs_200 > 0:
+        for ago in range(min(30, n - 201)):
+            t = n - 1 - ago
+            if not np.isnan(m2_v[t - 1]) and rs_v[t] > m2_v[t] and rs_v[t - 1] <= m2_v[t - 1]:
+                cross_date = c.index[t].strftime('%Y-%m-%d')
+                days_ago = int(ago)
+                break
 
-    for ago in range(5):
-        t = n - 1 - ago
-        if t < 205 or np.isnan(rs_ma2[t - 1]):
-            break
-        if rs_v[t] > rs_ma2[t] and rs_v[t - 1] <= rs_ma2[t - 1]:
-            pre_start = max(200, t - 20)
-            pre_below = int(np.sum(rs_v[pre_start:t] <= rs_ma2[pre_start:t]))
-            if pre_below < 10:
-                continue
+    phase = 'PRE-200RS' if rs_vs_200 <= 0 else ('FRESH<=5d' if (rs_v[-6] <= m2_v[-6]) else 'EXT>5d')
+    ma1_cross_up = False
+    for k in range(max(201, n - 10), n):
+        if not np.isnan(m1_v[k - 1]) and not np.isnan(m2_v[k - 1]):
+            if m1_v[k] > m2_v[k] and m1_v[k - 1] <= m2_v[k - 1]:
+                ma1_cross_up = True
+                break
 
-            ma1_cross_up = False
-            for k in range(max(201, n - 5), n):
-                if not np.isnan(rs_ma1[k - 1]) and not np.isnan(rs_ma2[k - 1]):
-                    if rs_ma1[k] > rs_ma2[k] and rs_ma1[k - 1] <= rs_ma2[k - 1]:
-                        ma1_cross_up = True
-                        break
-
-            lb = min(252, n)
-            is_rs_nh = rs_v[-1] >= float(np.max(rs_v[-lb:]))
-            is_px_nh = p_v[-1] >= float(np.max(p_v[-lb:]))
-            d_val = c.index[t]
-            return {
-                'Is_RS_Above_200MA': True,
-                'RS200_Cross_Date': d_val.strftime('%Y-%m-%d'),
-                'RS200_Days_Ago': int(ago),
-                'RS200_Dist_Pct': round((rs_v[-1] / rs_ma2[-1] - 1.0) * 100.0, 2),
-                'RS200_Pre_Below': pre_below,
-                'RS200_MA1_Cross': ma1_cross_up,
-                'RS200_NH_Before_Price': bool(is_rs_nh and not is_px_nh),
-            }
-
-    return empty
+    lb = min(252, n)
+    is_rs_nh = rs_v[-1] >= float(np.max(rs_v[-lb:]))
+    is_px_nh = p_v[-1] >= float(np.max(p_v[-lb:]))
+    return {
+        'Is_RS_Above_200MA': True,
+        'RS200_Cross_Date': cross_date,
+        'RS200_Days_Ago': days_ago,
+        'RS200_Dist_Pct': round(float(rs_vs_200), 2),
+        'RS200_Pre_Below': pre_rs_below,
+        'RS200_MA1_Cross': ma1_cross_up,
+        'RS200_NH_Before_Price': bool(is_rs_nh and not is_px_nh),
+        'RS_ROC_1M': round(float(rs_roc_1m), 1),
+        'Max_RVOL_20D': round(float(max_rv20), 1),
+        'RS200_Phase': phase,
+    }
 
 
 def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
@@ -618,7 +664,7 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio',
             'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry',
             'Is_50_Reclaim', 'Rec50_Date', 'Rec50_Days_Ago', 'Rec50_Prior_Gain', 'Rec50_Base_DD', 'Rec50_Base_Days', 'Rec50_Below_50_Days', 'Rec50_RVOL', 'Rec50_Risk_PDL',
-            'Is_RS_Above_200MA', 'RS200_Cross_Date', 'RS200_Days_Ago', 'RS200_Dist_Pct', 'RS200_Pre_Below', 'RS200_MA1_Cross', 'RS200_NH_Before_Price'
+            'Is_RS_Above_200MA', 'RS200_Cross_Date', 'RS200_Days_Ago', 'RS200_Dist_Pct', 'RS200_Pre_Below', 'RS200_MA1_Cross', 'RS200_NH_Before_Price', 'RS_ROC_1M', 'Max_RVOL_20D', 'RS200_Phase'
         ])
         
     # Rank and calculate percentile (0-99)
@@ -1226,8 +1272,8 @@ def find_reclaimed_50_sma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame)
 
 def find_rs_above_200ma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
     """
-    Finds liquid stocks whose DV-RS Line crossed above its own 200 SMA within the last 5 sessions
-    after spending >=10 of the prior 20 days below it, with RS > 20 SMA and Price > 50 SMA.
+    Finds Awakening Movers: dormant/underperforming stocks (below RS/Price 200 SMA or tight coil)
+    that broke out with RS >= 75, RS 1M ROC >= +10%, Price ROC (1M >= 14%, 2W >= 11%, 1W >= 6%), and >= 3x RVOL.
     """
     if stock_rs.empty or universe.empty:
         return pd.DataFrame()
@@ -1238,13 +1284,14 @@ def find_rs_above_200ma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -
 
     df = merged[
         (merged['Is_RS_Above_200MA'] == True) &
+        (merged['RS_Percentile'] >= 75) &
         (merged['Avg_Volume'] >= 15000)
     ].copy()
     if df.empty:
         return df
 
     df = df.sort_values(
-        by=['RS200_Days_Ago', 'RS_Percentile', 'RS200_Dist_Pct'],
-        ascending=[True, False, False],
+        by=['RS_Percentile', 'RS_ROC_1M', 'Max_RVOL_20D'],
+        ascending=[False, False, False],
     ).reset_index(drop=True)
     return df
