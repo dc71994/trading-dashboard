@@ -36,6 +36,7 @@ from .rs_engine import (
     find_launch_pad_stocks,
     find_reclaimed_10_sma_stocks,
     find_reclaimed_50_sma_stocks,
+    find_rs_above_200ma_stocks,
     find_ipo_reclaimed_10_sma_stocks,
     find_breakaway_gap_stocks,
     find_gap_and_hold_stocks,
@@ -269,6 +270,7 @@ def main():
     first_consol = find_first_consolidation_stocks(stock_rs, universe)
     power_base = find_power_base_reclaim_stocks(stock_rs, universe)
     reclaimed_50_sma = find_reclaimed_50_sma_stocks(stock_rs, universe)
+    rs_above_200ma = find_rs_above_200ma_stocks(stock_rs, universe)
 
     if args.staging:
         stock_rs.to_csv(os.path.join(out_dir, f"RS_All_Stocks_{date_stamp}.csv"), index=False)
@@ -292,6 +294,7 @@ def main():
     first_consol.to_csv(os.path.join(out_dir, f'RS_First_Consolidation_{date_stamp}.csv'), index=False)
     power_base.to_csv(os.path.join(out_dir, f'RS_Power_Base_Reclaim_{date_stamp}.csv'), index=False)
     reclaimed_50_sma.to_csv(os.path.join(out_dir, f'RS_50_SMA_Reclaims_{date_stamp}.csv'), index=False)
+    rs_above_200ma.to_csv(os.path.join(out_dir, f'RS_Line_Above_200MA_{date_stamp}.csv'), index=False)
 
     if not args.no_dashboard:
         html_path = generate_dashboard(
@@ -306,6 +309,7 @@ def main():
             first_consol_df=first_consol,
             power_base_df=power_base,
             reclaimed_50_sma_df=reclaimed_50_sma,
+            rs_above_200ma_df=rs_above_200ma,
             prices=prices,
             index_ohlcv=index_ohlcv,
             output_dir=out_dir,

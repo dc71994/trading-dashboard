@@ -203,6 +203,7 @@ def generate_dashboard(
     first_consol_df: pd.DataFrame = None,
     power_base_df: pd.DataFrame = None,
     reclaimed_50_sma_df: pd.DataFrame = None,
+    rs_above_200ma_df: pd.DataFrame = None,
     prices: dict = None,
     index_ohlcv: dict = None,
     output_dir: str = None,
@@ -239,8 +240,8 @@ def generate_dashboard(
     for df_cand in [
         stock_rs.head(TOP_STOCKS_DISPLAY) if stock_rs is not None else None,
         leaders,
-        basing_df, launch_pad_df, reclaimed_10_sma_df, reclaimed_50_sma_df, ipo_reclaimed_10_sma_df,
-        breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df, power_base_df
+        basing_df, launch_pad_df, reclaimed_10_sma_df, reclaimed_50_sma_df, rs_above_200ma_df,
+        ipo_reclaimed_10_sma_df, breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df, power_base_df
     ]:
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
             candidate_tickers.update(df_cand['Ticker'].dropna().tolist())
@@ -290,6 +291,53 @@ def generate_dashboard(
                 bars = _df_to_bars(prices[t])
                 if bars:
                     candles_data[t.replace('.NS', '')] = bars
+
+    # Build DV-RS Line + 20/200 SMA overlay data for RS > 200MA cards
+    rs_line_data = {}
+    nifty_series = None
+    if index_ohlcv and "Nifty 50" in index_ohlcv and index_ohlcv["Nifty 50"] is not None and not index_ohlcv["Nifty 50"].empty:
+        nifty_series = index_ohlcv["Nifty 50"]["Close"].dropna().astype(float).copy()
+        n_idx = pd.to_datetime(nifty_series.index)
+        if n_idx.tz is not None:
+            n_idx = n_idx.tz_convert('Asia/Kolkata').tz_localize(None)
+        nifty_series.index = n_idx.normalize()
+        nifty_series = nifty_series[~nifty_series.index.duplicated(keep='last')].sort_index()
+
+    if rs_above_200ma_df is not None and not rs_above_200ma_df.empty and prices is not None and nifty_series is not None:
+        for _, r_row in rs_above_200ma_df.iterrows():
+            tk = r_row.get('Ticker')
+            if not tk or tk not in prices or prices[tk] is None or prices[tk].empty:
+                continue
+            c_s = prices[tk]['Close'].dropna().astype(float).copy()
+            c_idx = pd.to_datetime(c_s.index)
+            if c_idx.tz is not None:
+                c_idx = c_idx.tz_convert('Asia/Kolkata').tz_localize(None)
+            c_s.index = c_idx.normalize()
+            c_s = c_s[~c_s.index.duplicated(keep='last')].sort_index()
+            nf_aligned = nifty_series.reindex(c_s.index).ffill()
+            valid_mask = nf_aligned.notna() & (nf_aligned > 0)
+            c_s = c_s[valid_mask]
+            nf_aligned = nf_aligned[valid_mask]
+            if len(c_s) < 200:
+                continue
+            rs_s = (c_s / nf_aligned) * 1000.0 + 30.0
+            ma1_s = rs_s.rolling(20).mean()
+            ma2_s = rs_s.rolling(200).mean()
+            pts = []
+            for dt_i, rv in rs_s.tail(250).items():
+                m1v = ma1_s.loc[dt_i]
+                m2v = ma2_s.loc[dt_i]
+                pts.append({
+                    'time': dt_i.strftime('%Y-%m-%d'),
+                    'rs': round(float(rv), 3),
+                    'ma1': round(float(m1v), 3) if pd.notna(m1v) else None,
+                    'ma2': round(float(m2v), 3) if pd.notna(m2v) else None,
+                })
+            rs_line_data[str(tk).replace('.NS', '')] = {
+                'crossDate': str(r_row.get('RS200_Cross_Date', '')),
+                'points': pts,
+            }
+    rs_line_json = json.dumps(rs_line_data)
 
     # Extract NSE Sector/Thematic/Broad Index candlesticks & Market-Cap Regime chart data
     regime_payload = {"dates": [], "series": []}
@@ -961,6 +1009,68 @@ def generate_dashboard(
                     <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{rec_date}</strong> ({ago_txt})</span><span>+{rec_prior:.0f}% leg · {rec_days}d ({rec_dd:.1f}%) · {rec_rvol:.1f}x</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-reclaim50-{ticker_clean}"></div>
+            </div>"""
+
+    # ── Build DV-RS > 200 SMA rows & cards ──
+    rs200_rows = ""
+    rs200_cards = ""
+    rs200_count = 0
+    if rs_above_200ma_df is not None:
+        rs200_count = len(rs_above_200ma_df)
+        for i, (_, row) in enumerate(rs_above_200ma_df.iterrows()):
+            ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
+            price = row.get('Current_Price', 0)
+            rs_val = int(row.get('RS_Percentile', 0))
+            pct_high = row.get('Pct_From_High', 0)
+            ind_name = row.get('Industry', 'Unknown')
+            cross_date = str(row.get('RS200_Cross_Date', '—'))
+            days_ago = int(row.get('RS200_Days_Ago', 0))
+            dist_200 = float(row.get('RS200_Dist_Pct', 0))
+            pre_below = int(row.get('RS200_Pre_Below', 0))
+            ma1_cross = bool(row.get('RS200_MA1_Cross', False))
+            nh_before = bool(row.get('RS200_NH_Before_Price', False))
+            sma200_val = row.get('SMA_200')
+            above_p200 = pd.notna(sma200_val) and price > float(sma200_val)
+            ago_txt = "Today" if days_ago == 0 else f"{days_ago}d ago"
+
+            badges = []
+            if ma1_cross:
+                badges.append('<span style="color:#00e676;font-size:11px;font-weight:600;">20/200X</span>')
+            if nh_before:
+                badges.append('<span style="color:#e879f9;font-size:11px;font-weight:600;">RS NH&lt;Px</span>')
+            if above_p200:
+                badges.append('<span style="color:#38bdf8;font-size:11px;">P&gt;200</span>')
+            signals_html = " · ".join(badges) if badges else "—"
+
+            rs200_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{row.get('Max_Base_DD', 0):.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <td class="rank-cell">{i + 1}</td>
+                <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
+                <td class="industry-cell">{ind_name}</td>
+                <td>{row.get('Sector', '—')}</td>
+                <td>₹{_format_num(price)}</td>
+                <td style="font-family:var(--mono); color:var(--cyan);">{cross_date} <span style="color:var(--text-muted);font-size:11px;">({ago_txt})</span></td>
+                <td style="color:#00e676; font-family:var(--mono); font-weight:600;">+{dist_200:.2f}%</td>
+                <td style="font-family:var(--mono);">{pre_below}/20d</td>
+                <td>{signals_html}</td>
+                <td style="color:{_rs_color(row.get('Return_1M', 0), True)}">{_format_num(row.get('Return_1M', 0))}%</td>
+                <td style="color:{_rs_color(row.get('Return_3M', 0), True)}">{_format_num(row.get('Return_3M', 0))}%</td>
+                <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+                <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            </tr>"""
+            rs200_cards += f"""
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{row.get('Max_Base_DD', 0):.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <div class="chart-card-header">
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs">RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('rs200', ticker_clean)}
+                    </div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{cross_date}</strong> ({ago_txt})</span><span>RS vs 200: <strong style="color:#00e676;">+{dist_200:.2f}%</strong> · {pre_below}/20d below</span></div>
+                </div>
+                <div class="chart-card-canvas" id="chart-rs200-{ticker_clean}"></div>
             </div>"""
 
     # ── Assemble stats ──
@@ -1836,6 +1946,7 @@ def generate_dashboard(
       <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">RS &gt; 200MA <span class="tab-count">{rs200_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
       <button class="tab-btn" data-tab="iporeclaim10" onclick="showTab('iporeclaim10', this)">IPO 10 SMA <span class="tab-count">{ipo_reclaimed_10_sma_count}</span></button>
       <span class="tab-group-sep"></span>
@@ -2271,6 +2382,52 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: DV-RS Line Above 200 SMA -->
+  <div id="tab-rs200" class="tab-panel">
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num">08</span>
+            <span class="section-title">DV-RS Line Crossed Above Its Own 200 SMA</span>
+            <span class="count-pill" id="count-badge-rs200">{rs200_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-rs200')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
+        </div>
+        {_grid_toolbar_html('rs200')}
+        <div class="chips-band" id="chips-rs200"></div>
+      </div>
+      <div class="table-wrap" id="view-table-rs200">
+        <table id="table-rs200" class="sticky-first-two">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Industry</th>
+              <th>Sector</th>
+              <th>Price</th>
+              <th>Cross Date</th>
+              <th>Dist vs RS 200</th>
+              <th>Pre-Below (20d)</th>
+              <th>DV-RS Signals</th>
+              <th>1M</th>
+              <th>3M</th>
+              <th>RS</th>
+              <th>Avg Vol</th>
+            </tr>
+          </thead>
+          <tbody>{rs200_rows}</tbody>
+        </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-rs200" style="display:none;">
+        {rs200_cards}
+      </div>
+    </div>
+  </div>
+
   <!-- Tab: 10 SMA Reclaim -->
   <div id="tab-reclaim10" class="tab-panel">
     <div class="section">
@@ -2651,12 +2808,13 @@ def generate_dashboard(
       {{ id: 'table-basing', tag: '03. BASING SETUPS' }},
       {{ id: 'table-launchpad', tag: '04. LAUNCH PADS' }},
       {{ id: 'table-reclaim50', tag: '05. 50 SMA RECLAIM' }},
-      {{ id: 'table-reclaim10', tag: '06. 10 SMA RECLAIM' }},
-      {{ id: 'table-iporeclaim10', tag: '07. IPO 10 SMA RECLAIM' }},
-      {{ id: 'table-breakaway', tag: '08. BREAKAWAY GAPS' }},
-      {{ id: 'table-gaphold', tag: '09. GAP & HOLD' }},
-      {{ id: 'table-ipogap', tag: '10. IPO GAPS' }},
-      {{ id: 'table-leaders', tag: '11. LEADERS IN LEADING GROUPS' }}
+      {{ id: 'table-rs200', tag: '06. DV-RS ABOVE 200 SMA' }},
+      {{ id: 'table-reclaim10', tag: '07. 10 SMA RECLAIM' }},
+      {{ id: 'table-iporeclaim10', tag: '08. IPO 10 SMA RECLAIM' }},
+      {{ id: 'table-breakaway', tag: '09. BREAKAWAY GAPS' }},
+      {{ id: 'table-gaphold', tag: '10. GAP & HOLD' }},
+      {{ id: 'table-ipogap', tag: '11. IPO GAPS' }},
+      {{ id: 'table-leaders', tag: '12. LEADERS IN LEADING GROUPS' }}
     ];
 
     let fullOutput = [];
@@ -2825,7 +2983,7 @@ def generate_dashboard(
 
   // Run on load (sync chips + filters + restore active tab)
   setTimeout(() => {{
-    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
       buildIndustryChips(k);
       applyTabFilters(k);
     }});
@@ -3207,8 +3365,9 @@ def generate_dashboard(
 
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
+  const rsLineData = {rs_line_json};
   const chartsCreated = {{}};
-  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
+  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;
@@ -3393,13 +3552,14 @@ def generate_dashboard(
     }}
   }}
 
-  function mountLightweightChart(container, ticker, targetHeight) {{
+  function mountLightweightChart(container, ticker, targetHeight, tabKey) {{
     const bars = candlesData[ticker];
     if (!bars || bars.length === 0) {{
       container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:12px;font-family:var(--mono);">No chart data available</div>';
       return null;
     }}
 
+    const rsInfo = (tabKey === 'rs200' && rsLineData && rsLineData[ticker] && rsLineData[ticker].points && rsLineData[ticker].points.length > 0) ? rsLineData[ticker] : null;
     const chart = LightweightCharts.createChart(container, {{
       width: container.clientWidth || 360,
       height: targetHeight,
@@ -3418,7 +3578,7 @@ def generate_dashboard(
       }},
       rightPriceScale: {{
         borderColor: 'rgba(255,255,255,0.08)',
-        scaleMargins: {{ top: 0.08, bottom: 0.24 }},
+        scaleMargins: rsInfo ? {{ top: 0.27, bottom: 0.22 }} : {{ top: 0.08, bottom: 0.24 }},
       }},
       timeScale: {{
         borderColor: 'rgba(255,255,255,0.08)',
@@ -3489,6 +3649,51 @@ def generate_dashboard(
     }});
     sma200Series.setData(bars.filter(b => b.sma200 !== null).map(b => ({{ time: b.time, value: b.sma200 }})));
 
+    if (rsInfo) {{
+      const rsSeries = chart.addLineSeries({{
+        color: '#2962ff',
+        lineWidth: 2,
+        priceScaleId: 'dvrs',
+        lastValueVisible: false,
+        priceLineVisible: false,
+      }});
+      rsSeries.setData(rsInfo.points.map(p => ({{ time: p.time, value: p.rs }})));
+
+      const rsMa1Series = chart.addLineSeries({{
+        color: '#ff9100',
+        lineWidth: 1,
+        priceScaleId: 'dvrs',
+        lastValueVisible: false,
+        priceLineVisible: false,
+      }});
+      rsMa1Series.setData(rsInfo.points.filter(p => p.ma1 !== null).map(p => ({{ time: p.time, value: p.ma1 }})));
+
+      const rsMa2Series = chart.addLineSeries({{
+        color: '#ffee58',
+        lineWidth: 1.5,
+        priceScaleId: 'dvrs',
+        lastValueVisible: false,
+        priceLineVisible: false,
+      }});
+      rsMa2Series.setData(rsInfo.points.filter(p => p.ma2 !== null).map(p => ({{ time: p.time, value: p.ma2 }})));
+
+      chart.priceScale('dvrs').applyOptions({{
+        scaleMargins: {{ top: 0.02, bottom: 0.75 }},
+        visible: false,
+        borderVisible: false,
+      }});
+
+      if (rsInfo.crossDate) {{
+        candleSeries.setMarkers([{{
+          time: rsInfo.crossDate,
+          position: 'belowBar',
+          color: '#2962ff',
+          shape: 'arrowUp',
+          text: 'RS200',
+        }}]);
+      }}
+    }}
+
     const bLen = bars.length;
     const fromIdx = Math.max(0, bLen - currentBarsCount);
     chart.timeScale().setVisibleRange({{
@@ -3518,7 +3723,7 @@ def generate_dashboard(
           if (!chartsCreated[container.id] && tabKey && ticker) {{
             try {{
               const h = currentGridCols === 2 ? 340 : 265;
-              const obj = mountLightweightChart(container, ticker, h);
+              const obj = mountLightweightChart(container, ticker, h, tabKey);
               if (obj) {{
                 chartsCreated[container.id] = obj;
                 if (cardResizeObserver) cardResizeObserver.observe(container);
@@ -3550,7 +3755,7 @@ def generate_dashboard(
       }} else {{
         try {{
           const targetHeight = currentGridCols === 2 ? 340 : 265;
-          const obj = mountLightweightChart(container, ticker, targetHeight);
+          const obj = mountLightweightChart(container, ticker, targetHeight, tabKey);
           if (obj) {{
             chartsCreated[canvasId] = obj;
             if (cardResizeObserver) cardResizeObserver.observe(container);
@@ -3607,7 +3812,7 @@ def generate_dashboard(
     container.innerHTML = '';
     requestAnimationFrame(() => {{
       const h = window.innerWidth <= 600 ? 320 : 480;
-      modalState.chartObj = mountLightweightChart(container, ticker, h);
+      modalState.chartObj = mountLightweightChart(container, ticker, h, tabKey);
     }});
   }}
 

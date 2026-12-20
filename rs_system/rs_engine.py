@@ -151,6 +151,82 @@ def _detect_50_sma_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
     return empty
 
 
+def _detect_dv_rs_200_cross(df: pd.DataFrame, bench_close: pd.Series) -> dict:
+    """Detect DV-RS Line ((Close / Nifty50) * 1000 + 30) crossing above its own 200 SMA."""
+    empty = {
+        'Is_RS_Above_200MA': False,
+        'RS200_Cross_Date': '',
+        'RS200_Days_Ago': -1,
+        'RS200_Dist_Pct': 0.0,
+        'RS200_Pre_Below': 0,
+        'RS200_MA1_Cross': False,
+        'RS200_NH_Before_Price': False,
+    }
+    if df is None or len(df) < 210 or bench_close is None or bench_close.empty:
+        return empty
+
+    c = df['Close'].astype(float).copy()
+    idx = pd.to_datetime(c.index)
+    if idx.tz is not None:
+        idx = idx.tz_convert('Asia/Kolkata').tz_localize(None)
+    c.index = idx.normalize()
+    c = c[~c.index.duplicated(keep='last')].sort_index()
+
+    nf = bench_close.reindex(c.index).ffill()
+    valid = nf.notna() & (nf > 0)
+    c = c[valid]
+    nf = nf[valid]
+    if len(c) < 210:
+        return empty
+
+    rs = (c / nf) * 1000.0 + 30.0
+    rs_ma1 = rs.rolling(20).mean().to_numpy()
+    rs_ma2 = rs.rolling(200).mean().to_numpy()
+    price_50 = c.rolling(50).mean().to_numpy()
+    rs_v = rs.to_numpy()
+    p_v = c.to_numpy()
+    n = len(rs_v)
+
+    if np.isnan(rs_ma2[-1]) or np.isnan(rs_ma1[-1]) or np.isnan(price_50[-1]):
+        return empty
+    # Must hold above RS 200 SMA, above RS 20 SMA (blue line), and above Price 50 SMA today
+    if rs_v[-1] <= rs_ma2[-1] or rs_v[-1] <= rs_ma1[-1] or p_v[-1] <= price_50[-1]:
+        return empty
+
+    for ago in range(5):
+        t = n - 1 - ago
+        if t < 205 or np.isnan(rs_ma2[t - 1]):
+            break
+        if rs_v[t] > rs_ma2[t] and rs_v[t - 1] <= rs_ma2[t - 1]:
+            pre_start = max(200, t - 20)
+            pre_below = int(np.sum(rs_v[pre_start:t] <= rs_ma2[pre_start:t]))
+            if pre_below < 10:
+                continue
+
+            ma1_cross_up = False
+            for k in range(max(201, n - 5), n):
+                if not np.isnan(rs_ma1[k - 1]) and not np.isnan(rs_ma2[k - 1]):
+                    if rs_ma1[k] > rs_ma2[k] and rs_ma1[k - 1] <= rs_ma2[k - 1]:
+                        ma1_cross_up = True
+                        break
+
+            lb = min(252, n)
+            is_rs_nh = rs_v[-1] >= float(np.max(rs_v[-lb:]))
+            is_px_nh = p_v[-1] >= float(np.max(p_v[-lb:]))
+            d_val = c.index[t]
+            return {
+                'Is_RS_Above_200MA': True,
+                'RS200_Cross_Date': d_val.strftime('%Y-%m-%d'),
+                'RS200_Days_Ago': int(ago),
+                'RS200_Dist_Pct': round((rs_v[-1] / rs_ma2[-1] - 1.0) * 100.0, 2),
+                'RS200_Pre_Below': pre_below,
+                'RS200_MA1_Cross': ma1_cross_up,
+                'RS200_NH_Before_Price': bool(is_rs_nh and not is_px_nh),
+            }
+
+    return empty
+
+
 def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
     """
     Calculates RS percentile rating for every stock in the given prices dictionary.
@@ -471,6 +547,7 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
                                                         pb_vol_dry = v_dry_pb
 
         rec50 = _detect_50_sma_reclaim(df, bench_norm)
+        dv_rs200 = _detect_dv_rs_200_cross(df, bench_norm)
 
         results.append({
             'Ticker': ticker,
@@ -524,7 +601,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'PB_From_Peak': pb_from_peak,
             'PB_Dist_10SMA': pb_dist_10sma,
             'PB_Vol_Dry': pb_vol_dry,
-            **rec50
+            **rec50,
+            **dv_rs200
         })
 
         
@@ -539,7 +617,8 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'Has_Breakaway_Gap', 'Is_Gap_And_Hold', 'Is_IPO_Gap', 'Gap_Days_Ago', 'Gap_Pct', 'Gap_Day_Low', 'Gap_RVOL',
             'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio',
             'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry',
-            'Is_50_Reclaim', 'Rec50_Date', 'Rec50_Days_Ago', 'Rec50_Prior_Gain', 'Rec50_Base_DD', 'Rec50_Base_Days', 'Rec50_Below_50_Days', 'Rec50_RVOL', 'Rec50_Risk_PDL'
+            'Is_50_Reclaim', 'Rec50_Date', 'Rec50_Days_Ago', 'Rec50_Prior_Gain', 'Rec50_Base_DD', 'Rec50_Base_Days', 'Rec50_Below_50_Days', 'Rec50_RVOL', 'Rec50_Risk_PDL',
+            'Is_RS_Above_200MA', 'RS200_Cross_Date', 'RS200_Days_Ago', 'RS200_Dist_Pct', 'RS200_Pre_Below', 'RS200_MA1_Cross', 'RS200_NH_Before_Price'
         ])
         
     # Rank and calculate percentile (0-99)
@@ -1142,4 +1221,30 @@ def find_reclaimed_50_sma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame)
         return df
 
     df = df.sort_values(by=['Rec50_Days_Ago', 'RS_Percentile'], ascending=[True, False]).reset_index(drop=True)
+    return df
+
+
+def find_rs_above_200ma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """
+    Finds liquid stocks whose DV-RS Line crossed above its own 200 SMA within the last 5 sessions
+    after spending >=10 of the prior 20 days below it, with RS > 20 SMA and Price > 50 SMA.
+    """
+    if stock_rs.empty or universe.empty:
+        return pd.DataFrame()
+
+    merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
+    if 'Is_RS_Above_200MA' not in merged.columns:
+        return pd.DataFrame()
+
+    df = merged[
+        (merged['Is_RS_Above_200MA'] == True) &
+        (merged['Avg_Volume'] >= 15000)
+    ].copy()
+    if df.empty:
+        return df
+
+    df = df.sort_values(
+        by=['RS200_Days_Ago', 'RS_Percentile', 'RS200_Dist_Pct'],
+        ascending=[True, False, False],
+    ).reset_index(drop=True)
     return df
