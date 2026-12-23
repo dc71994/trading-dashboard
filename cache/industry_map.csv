@@ -66,6 +66,7 @@ ADANIENT.NS,Distribution Services,Wholesale Distributors
 ADANIGREEN.NS,Utilities,Alternative Power Generation
 ADANIPORTS.NS,Transportation,Other Transportation
 ADANIPOWER.NS,Utilities,Electric Utilities
+ADD.NS,Distribution Services,Wholesale Distributors
 ADDICTIVE.NS,Technology Services,Internet Software/Services
 ADDIND.NS,Process Industries,Textiles
 ADFFOODS.NS,Consumer Non-Durables,Food: Specialty/Candy
@@ -690,6 +691,7 @@ DAMCAPITAL.NS,Finance,Regional Banks
 DAMODARIND.NS,Process Industries,Textiles
 DANGEE.NS,Consumer Non-Durables,Food: Specialty/Candy
 DANISH.NS,Producer Manufacturing,Electrical Products
+DASRA.NS,Health Services,Hospital/Nursing Management
 DATAMATICS.NS,Technology Services,Packaged Software
 DATAPATTNS.NS,Electronic Technology,Electronic Production Equipment
 DAVANGERE.NS,Process Industries,Agricultural Commodities/Milling
@@ -1099,7 +1101,6 @@ GREENLEAF.NS,Industrial Services,Engineering & Construction
 GREENPANEL.NS,Non-Energy Minerals,Forest Products
 GREENPLY.NS,Producer Manufacturing,Building Products
 GREENPOWER.NS,Utilities,Electric Utilities
-GRETEX.NS,Consumer Non-Durables,Apparel/Footwear
 GRINDWELL.NS,Process Industries,Industrial Specialties
 GRINFRA.NS,Industrial Services,Engineering & Construction
 GRMOVER.NS,Process Industries,Agricultural Commodities/Milling
@@ -1385,6 +1386,7 @@ JAGRAN.NS,Consumer Services,Publishing: Newspapers
 JAGSNPHARM.NS,Health Technology,Pharmaceuticals: Generic
 JAIBALAJI.NS,Non-Energy Minerals,Steel
 JAICORPLTD.NS,Process Industries,Containers/Packaging
+JAINAM.NS,Producer Manufacturing,Metal Fabrication
 JAINIK.NS,Non-Energy Minerals,Aluminum
 JAINREC.NS,Non-Energy Minerals,Other Metals/Minerals
 JAIPURKURT.NS,Consumer Non-Durables,Apparel/Footwear
