@@ -220,6 +220,7 @@ APOLLOPIPE.NS,Producer Manufacturing,Miscellaneous Manufacturing
 APOLLOTYRE.NS,Consumer Durables,Automotive Aftermarket
 APOLSINHOT.NS,Consumer Services,Hotels/Resorts/Cruise lines
 APOORVA.NS,Finance,Financial Conglomerates
+APPLCONTNR.NS,,
 APRAMEYA.NS,Distribution Services,Wholesale Distributors
 APS.NS,Electronic Technology,Semiconductors
 APSISAERO.NS,Producer Manufacturing,Industrial Machinery
@@ -542,6 +543,7 @@ CAPLIPOINT.NS,Health Technology,Pharmaceuticals: Major
 CAPTRUST.NS,Finance,Finance/Rental/Leasing
 CARBORUNIV.NS,Process Industries,Industrial Specialties
 CARERATING.NS,Commercial Services,Financial Publishing/Services
+CARLINDIA.NS,,
 CARRARO.NS,Producer Manufacturing,Auto Parts: OEM
 CARTRADE.NS,Technology Services,Internet Software/Services
 CARYSIL.NS,Consumer Durables,Home Furnishings
@@ -1224,6 +1226,7 @@ HONASA.NS,Retail Trade,Specialty Stores
 HONAUT.NS,Electronic Technology,Electronic Equipment/Instruments
 HONDAPOWER.NS,Producer Manufacturing,Electrical Products
 HORIZONIND.NS,Finance,Real Estate Development
+HOTELPOLO.NS,,
 HPAL.NS,Non-Energy Minerals,Construction Materials
 HPIL.NS,Process Industries,Chemicals: Specialty
 HPL.NS,Electronic Technology,Electronic Equipment/Instruments
@@ -1284,7 +1287,7 @@ INA.NS,Electronic Technology,Semiconductors
 INCRDFIN.NS,Finance,Investment Managers
 INCREDIBLE.NS,Non-Energy Minerals,Steel
 INDBANK.NS,Finance,Investment Banks/Brokers
-INDGN.NS,Health Technology,Pharmaceuticals: Major
+INDGN.NS,Commercial Services,Miscellaneous Commercial Services
 INDHOTEL.NS,Consumer Services,Hotels/Resorts/Cruise lines
 INDIACEM.NS,Non-Energy Minerals,Construction Materials
 INDIAGLYCO.NS,Process Industries,Chemicals: Specialty
@@ -2153,7 +2156,6 @@ PIRAMALFIN.NS,Finance,Finance/Rental/Leasing
 PITTIENG.NS,Producer Manufacturing,Industrial Machinery
 PIXTRANS.NS,Producer Manufacturing,Miscellaneous Manufacturing
 PKTEA.NS,Process Industries,Agricultural Commodities/Milling
-PLADAINFO.NS,Commercial Services,Miscellaneous Commercial Services
 PLASTIBLEN.NS,Process Industries,Chemicals: Major Diversified
 PLATIND.NS,Process Industries,Chemicals: Major Diversified
 PLAZACABLE.NS,Producer Manufacturing,Electrical Products
@@ -2219,7 +2221,7 @@ PRIMESECU.NS,Finance,Investment Banks/Brokers
 PRIMO.NS,Process Industries,Chemicals: Specialty
 PRINCEPIPE.NS,Producer Manufacturing,Industrial Machinery
 PRIORITY.NS,Consumer Durables,Other Consumer Specialties
-PRISMOYO.NS,Technology Services,Internet Software/Services
+PRISMOYO.NS,Technology Services,Packaged Software
 PRISMX.NS,Commercial Services,Miscellaneous Commercial Services
 PRITI.NS,Consumer Durables,Home Furnishings
 PRITIKA.NS,Producer Manufacturing,Auto Parts: OEM
@@ -2637,6 +2639,7 @@ SILGO.NS,Consumer Durables,Other Consumer Specialties
 SILINV.NS,Finance,Financial Conglomerates
 SILKFLEX.NS,Distribution Services,Wholesale Distributors
 SILKY.NS,Process Industries,Textiles
+SILLVERTON.NS,Process Industries,Containers/Packaging
 SILVERTUC.NS,Technology Services,Packaged Software
 SIMBHALS.NS,Process Industries,Agricultural Commodities/Milling
 SIMCA.NS,Commercial Services,Advertising/Marketing Services
@@ -2813,6 +2816,7 @@ SUVEN.NS,Health Technology,Pharmaceuticals: Major
 SUVIDHAA.NS,Commercial Services,Miscellaneous Commercial Services
 SUYOG.NS,Industrial Services,Engineering & Construction
 SUZLON.NS,Producer Manufacturing,Electrical Products
+SVATANTRA.NS,Finance,Finance/Rental/Leasing
 SVGLOBAL.NS,Finance,Real Estate Development
 SVLL.NS,Transportation,Air Freight/Couriers
 SVPGLOB.NS,Distribution Services,Wholesale Distributors
@@ -2962,7 +2966,7 @@ TRANSTEEL.NS,Producer Manufacturing,Office Equipment/Supplies
 TRANSWIND.NS,Industrial Services,Engineering & Construction
 TRANSWORLD.NS,Transportation,Marine Shipping
 TRAVELFOOD.NS,Consumer Services,Restaurants
-TRAVELPLUS.NS,Consumer Services,Hotels/Resorts/Cruise lines
+TRAVELPLUS.NS,Technology Services,Packaged Software
 TREEHOUSE.NS,Consumer Services,Other Consumer Services
 TREJHARA.NS,Technology Services,Information Technology Services
 TREL.NS,Finance,Real Estate Development
@@ -3008,6 +3012,7 @@ UFO.NS,Consumer Services,Movies/Entertainment
 UGARSUGAR.NS,Process Industries,Agricultural Commodities/Milling
 UGROCAP.NS,Finance,Finance/Rental/Leasing
 UHTL.NS,Producer Manufacturing,Industrial Machinery
+UJINPHARMA.NS,,
 UJJIVANSFB.NS,Finance,Regional Banks
 ULTRACEMCO.NS,Non-Energy Minerals,Construction Materials
 ULTRAMAR.NS,Process Industries,Chemicals: Specialty
