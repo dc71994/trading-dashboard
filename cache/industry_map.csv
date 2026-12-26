@@ -52,7 +52,7 @@ ACCURACY.NS,Transportation,Air Freight/Couriers
 ACE.NS,Producer Manufacturing,Trucks/Construction/Farm Machinery
 ACEINTEG.NS,Technology Services,Data Processing Services
 ACETEC.NS,Commercial Services,Miscellaneous Commercial Services
-ACEVECTOR.NS,Retail Trade,Apparel/Footwear Retail
+ACEVECTOR.NS,Technology Services,Packaged Software
 ACGL.NS,Producer Manufacturing,Auto Parts: OEM
 ACI.NS,Process Industries,Chemicals: Major Diversified
 ACL.NS,Non-Energy Minerals,Construction Materials
@@ -113,7 +113,6 @@ AGROPHOS.NS,Process Industries,Chemicals: Agricultural
 AGSTRA.NS,Commercial Services,Miscellaneous Commercial Services
 AGUL.NS,Non-Energy Minerals,Steel
 AHCL.NS,Health Technology,Pharmaceuticals: Major
-AHIMSA.NS,Process Industries,Containers/Packaging
 AHLADA.NS,Producer Manufacturing,Building Products
 AHLEAST.NS,Consumer Services,Hotels/Resorts/Cruise lines
 AHLUCONT.NS,Industrial Services,Engineering & Construction
@@ -220,7 +219,7 @@ APOLLOPIPE.NS,Producer Manufacturing,Miscellaneous Manufacturing
 APOLLOTYRE.NS,Consumer Durables,Automotive Aftermarket
 APOLSINHOT.NS,Consumer Services,Hotels/Resorts/Cruise lines
 APOORVA.NS,Finance,Financial Conglomerates
-APPLCONTNR.NS,,
+APPLCONTNR.NS,Process Industries,Containers/Packaging
 APRAMEYA.NS,Distribution Services,Wholesale Distributors
 APS.NS,Electronic Technology,Semiconductors
 APSISAERO.NS,Producer Manufacturing,Industrial Machinery
@@ -266,6 +265,7 @@ ASAHIINDIA.NS,Consumer Durables,Home Furnishings
 ASAHISONG.NS,Process Industries,Chemicals: Specialty
 ASAL.NS,Producer Manufacturing,Auto Parts: OEM
 ASALCBR.NS,Consumer Non-Durables,Beverages: Alcoholic
+ASCOM.NS,Finance,Finance/Rental/Leasing
 ASHALOG.NS,Transportation,Air Freight/Couriers
 ASHAPURMIN.NS,Non-Energy Minerals,Other Metals/Minerals
 ASHIANA.NS,Finance,Real Estate Development
@@ -543,7 +543,7 @@ CAPLIPOINT.NS,Health Technology,Pharmaceuticals: Major
 CAPTRUST.NS,Finance,Finance/Rental/Leasing
 CARBORUNIV.NS,Process Industries,Industrial Specialties
 CARERATING.NS,Commercial Services,Financial Publishing/Services
-CARLINDIA.NS,,
+CARLINDIA.NS,Consumer Non-Durables,Beverages: Alcoholic
 CARRARO.NS,Producer Manufacturing,Auto Parts: OEM
 CARTRADE.NS,Technology Services,Internet Software/Services
 CARYSIL.NS,Consumer Durables,Home Furnishings
@@ -1148,6 +1148,7 @@ HAPPY.NS,Producer Manufacturing,Auto Parts: OEM
 HAPPYFORGE.NS,Producer Manufacturing,Metal Fabrication
 HARDWYN.NS,Distribution Services,Wholesale Distributors
 HARIOMPIPE.NS,Non-Energy Minerals,Steel
+HARITIND.NS,Consumer Durables,Home Furnishings
 HARRMALAYA.NS,Process Industries,Agricultural Commodities/Milling
 HARSHA.NS,Producer Manufacturing,Metal Fabrication
 HATHWAY.NS,Consumer Services,Cable/Satellite TV
@@ -1205,7 +1206,6 @@ HINDCOPPER.NS,Non-Energy Minerals,Other Metals/Minerals
 HINDOILEXP.NS,Energy Minerals,Integrated Oil
 HINDPETRO.NS,Energy Minerals,Oil Refining/Marketing
 HINDUNILVR.NS,Consumer Non-Durables,Household/Personal Care
-HINDWAREAP.NS,Producer Manufacturing,Building Products
 HINDZINC.NS,Non-Energy Minerals,Other Metals/Minerals
 HIRECT.NS,Producer Manufacturing,Electrical Products
 HISARMETAL.NS,Non-Energy Minerals,Steel
@@ -1226,7 +1226,7 @@ HONASA.NS,Retail Trade,Specialty Stores
 HONAUT.NS,Electronic Technology,Electronic Equipment/Instruments
 HONDAPOWER.NS,Producer Manufacturing,Electrical Products
 HORIZONIND.NS,Finance,Real Estate Development
-HOTELPOLO.NS,,
+HOTELPOLO.NS,Consumer Services,Hotels/Resorts/Cruise lines
 HPAL.NS,Non-Energy Minerals,Construction Materials
 HPIL.NS,Process Industries,Chemicals: Specialty
 HPL.NS,Electronic Technology,Electronic Equipment/Instruments
@@ -1341,6 +1341,7 @@ INSECTICID.NS,Process Industries,Chemicals: Agricultural
 INSPIRE.NS,Consumer Services,Movies/Entertainment
 INSPIRISYS.NS,Technology Services,Information Technology Services
 INTEGRIS.NS,Health Technology,Medical Specialties
+INTEGRITY.NS,Industrial Services,Engineering & Construction
 INTELLECT.NS,Technology Services,Packaged Software
 INTENTECH.NS,Technology Services,Information Technology Services
 INTERARCH.NS,Producer Manufacturing,Building Products
@@ -2363,7 +2364,6 @@ RIR.NS,Electronic Technology,Semiconductors
 RISHABH.NS,Producer Manufacturing,Electrical Products
 RITCO.NS,Transportation,Trucking
 RITES.NS,Commercial Services,Miscellaneous Commercial Services
-RITEZONE.NS,Process Industries,Chemicals: Major Diversified
 RKDL.NS,Consumer Non-Durables,Beverages: Alcoholic
 RKEC.NS,Industrial Services,Engineering & Construction
 RKFAL.NS,Consumer Durables,Other Consumer Specialties
@@ -2600,7 +2600,6 @@ SHREEOSFM.NS,Transportation,Other Transportation
 SHREEPUSHK.NS,Process Industries,Chemicals: Specialty
 SHREERAMA.NS,Process Industries,Containers/Packaging
 SHREESIDHI.NS,Process Industries,Agricultural Commodities/Milling
-SHREMINVIT.NS,Miscellaneous,Investment Trusts/Mutual Funds
 SHRENIK.NS,Distribution Services,Wholesale Distributors
 SHREYANIND.NS,Process Industries,Pulp & Paper
 SHRIAHIMSA.NS,Health Technology,Pharmaceuticals: Other
@@ -2639,7 +2638,7 @@ SILGO.NS,Consumer Durables,Other Consumer Specialties
 SILINV.NS,Finance,Financial Conglomerates
 SILKFLEX.NS,Distribution Services,Wholesale Distributors
 SILKY.NS,Process Industries,Textiles
-SILLVERTON.NS,Process Industries,Containers/Packaging
+SILLVERTON.NS,Process Industries,Pulp & Paper
 SILVERTUC.NS,Technology Services,Packaged Software
 SIMBHALS.NS,Process Industries,Agricultural Commodities/Milling
 SIMCA.NS,Commercial Services,Advertising/Marketing Services
@@ -2963,7 +2962,6 @@ TRANSCOR.NS,Commercial Services,Miscellaneous Commercial Services
 TRANSPEK.NS,Process Industries,Chemicals: Specialty
 TRANSRAILL.NS,Industrial Services,Engineering & Construction
 TRANSTEEL.NS,Producer Manufacturing,Office Equipment/Supplies
-TRANSWIND.NS,Industrial Services,Engineering & Construction
 TRANSWORLD.NS,Transportation,Marine Shipping
 TRAVELFOOD.NS,Consumer Services,Restaurants
 TRAVELPLUS.NS,Technology Services,Packaged Software
@@ -3012,7 +3010,7 @@ UFO.NS,Consumer Services,Movies/Entertainment
 UGARSUGAR.NS,Process Industries,Agricultural Commodities/Milling
 UGROCAP.NS,Finance,Finance/Rental/Leasing
 UHTL.NS,Producer Manufacturing,Industrial Machinery
-UJINPHARMA.NS,,
+UJINPHARMA.NS,Distribution Services,Wholesale Distributors
 UJJIVANSFB.NS,Finance,Regional Banks
 ULTRACEMCO.NS,Non-Energy Minerals,Construction Materials
 ULTRAMAR.NS,Process Industries,Chemicals: Specialty
