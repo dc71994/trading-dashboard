@@ -1304,30 +1304,26 @@ def generate_dashboard(
     color: #06130b;
   }}
 
-  /* ── Single-Row Horizontal Scroll Pill Tab Bar ── */
+  /* ── Multi-Row Wrapped Pill Tab Bar (All Tabs Always Visible) ── */
   .tab-bar {{
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 8px 0 10px;
     border-top: 1px solid var(--border);
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    flex-wrap: wrap;
   }}
-  .tab-bar::-webkit-scrollbar {{ display: none; }}
   .tab-group-sep {{
     width: 1px;
-    height: 18px;
+    height: 16px;
     background: var(--border-strong);
     flex-shrink: 0;
-    margin: 0 4px;
+    margin: 0 2px;
   }}
   .tab-btn {{
-    padding: 6px 11px;
+    padding: 5px 10px;
     font-family: var(--font);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
     color: var(--text-muted);
     background: var(--surface);
