@@ -4284,8 +4284,8 @@ def generate_dashboard(
       const parts = [];
       Object.keys(groups).sort().reverse().forEach(mo => {{
         const uniq = [...new Set(groups[mo])];
-        parts.push(`### ${{mo}},`);
-        parts.push(uniq.join(','));
+        parts.push(`###${{mo}},`);
+        parts.push(uniq.map(t => t + ',').join('\\n'));
       }});
       text = parts.join('\\n');
     }}
