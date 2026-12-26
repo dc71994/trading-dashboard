@@ -14,6 +14,8 @@ try:
 except ImportError:
     MIN_INDUSTRY_STOCKS = 3
 
+from .model_book import precompute_ticker_arrays, evaluate_tl_reclaim_bar
+
 
 def _detect_50_sma_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
     """Detect textbook 50 SMA + 10/20 EMA reclaim within the last 10 sessions while still holding."""
@@ -148,6 +150,60 @@ def _detect_50_sma_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
             'Rec50_Risk_PDL': round(float(risk_pdl), 1),
         }
 
+    return empty
+
+
+def _detect_tl_reclaim(df: pd.DataFrame, bench_close: pd.Series) -> dict:
+    """Detect inside-base slant/flat trendline break + 10/50 SMA reclaim in last 7 sessions."""
+    empty = {
+        'Is_TL_Reclaim': False,
+        'TL_Type': '',
+        'TL_Desc': '',
+        'TL_Date': '',
+        'TL_Days_Ago': -1,
+        'TL_Gain_Pct': 0.0,
+        'TL_RVOL': 0.0,
+        'TL_Prior_Gain': 0.0,
+        'TL_Base_DD': 0.0,
+        'TL_Base_Days': 0,
+        'TL_Below_MA_Days': 0,
+        'TL_Vs_52H': 0.0,
+        'TL_Risk_PDL': 0.0,
+    }
+    arr = precompute_ticker_arrays(df, bench_close)
+    if arr is None:
+        return empty
+    c = arr['close']
+    l = arr['low']
+    dates = arr['dates']
+    n = len(c)
+
+    for ago in range(7):
+        t = n - 1 - ago
+        if t < 220:
+            break
+        sig = evaluate_tl_reclaim_bar(arr, t)
+        if sig is None:
+            continue
+        if ago > 0:
+            if c[-1] < l[t] * 0.97 or float(np.min(l[t:])) < l[t] * 0.96 or c[-1] > sig['pk_h'] * 1.05:
+                continue
+        risk_pdl = max(0.0, (c[-1] - l[t]) / c[-1] * 100.0) if c[-1] > 0 else 0.0
+        return {
+            'Is_TL_Reclaim': True,
+            'TL_Type': sig['type'],
+            'TL_Desc': sig['tl_desc'],
+            'TL_Date': dates[t].strftime('%Y-%m-%d'),
+            'TL_Days_Ago': int(ago),
+            'TL_Gain_Pct': round(float(sig['day_gain']), 1),
+            'TL_RVOL': round(float(sig['rvol']), 2),
+            'TL_Prior_Gain': round(float(sig['prior_move']), 1),
+            'TL_Base_DD': round(-float(sig['base_dd']), 1),
+            'TL_Base_Days': int(sig['base_days']),
+            'TL_Below_MA_Days': int(sig['below_ma']),
+            'TL_Vs_52H': round(float(sig['vs_52h']), 1),
+            'TL_Risk_PDL': round(float(risk_pdl), 1),
+        }
     return empty
 
 
@@ -593,6 +649,7 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
                                                         pb_vol_dry = v_dry_pb
 
         rec50 = _detect_50_sma_reclaim(df, bench_norm)
+        tl_rec = _detect_tl_reclaim(df, bench_norm)
         dv_rs200 = _detect_dv_rs_200_cross(df, bench_norm)
 
         results.append({
@@ -648,6 +705,7 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'PB_Dist_10SMA': pb_dist_10sma,
             'PB_Vol_Dry': pb_vol_dry,
             **rec50,
+            **tl_rec,
             **dv_rs200
         })
 
@@ -664,6 +722,7 @@ def calculate_stock_rs(prices: dict, benchmark: pd.Series) -> pd.DataFrame:
             'Is_First_Consolidation', 'First_Consol_Days', 'First_Consol_DD', 'First_Breakout_Gain', 'First_Base_Bars', 'First_Base_Depth', 'First_Vol_Dry_Ratio',
             'Is_Power_Base_Reclaim', 'PB_Imp_Gain', 'PB_Power_Bars', 'PB_Peak_RVOL', 'PB_Base_Days', 'PB_Base_DD', 'PB_From_Peak', 'PB_Dist_10SMA', 'PB_Vol_Dry',
             'Is_50_Reclaim', 'Rec50_Date', 'Rec50_Days_Ago', 'Rec50_Prior_Gain', 'Rec50_Base_DD', 'Rec50_Base_Days', 'Rec50_Below_50_Days', 'Rec50_RVOL', 'Rec50_Risk_PDL',
+            'Is_TL_Reclaim', 'TL_Type', 'TL_Desc', 'TL_Date', 'TL_Days_Ago', 'TL_Gain_Pct', 'TL_RVOL', 'TL_Prior_Gain', 'TL_Base_DD', 'TL_Base_Days', 'TL_Below_MA_Days', 'TL_Vs_52H', 'TL_Risk_PDL',
             'Is_RS_Above_200MA', 'RS200_Cross_Date', 'RS200_Days_Ago', 'RS200_Dist_Pct', 'RS200_Pre_Below', 'RS200_MA1_Cross', 'RS200_NH_Before_Price', 'RS_ROC_1M', 'Max_RVOL_20D', 'RS200_Phase'
         ])
         
@@ -1294,4 +1353,28 @@ def find_rs_above_200ma_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -
         by=['RS_Percentile', 'RS_ROC_1M', 'Max_RVOL_20D'],
         ascending=[False, False, False],
     ).reset_index(drop=True)
+    return df
+
+
+def find_tl_reclaim_stocks(stock_rs: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """
+    Finds Stage-2 stocks inside an ongoing consolidation breaking a downward slant trendline
+    or flat shelf while reclaiming/launching off the 10 SMA or 50 SMA (last 7 sessions).
+    """
+    if stock_rs.empty or universe.empty:
+        return pd.DataFrame()
+
+    merged = stock_rs.merge(universe[['Ticker', 'Sector', 'Industry']], on='Ticker', how='inner')
+    if 'Is_TL_Reclaim' not in merged.columns:
+        return pd.DataFrame()
+
+    df = merged[
+        (merged['Is_TL_Reclaim'] == True) &
+        (merged['RS_Percentile'] >= 60) &
+        (merged['Avg_Volume'] >= 15000)
+    ].copy()
+    if df.empty:
+        return df
+
+    df = df.sort_values(by=['TL_Days_Ago', 'RS_Percentile', 'TL_RVOL'], ascending=[True, False, False]).reset_index(drop=True)
     return df

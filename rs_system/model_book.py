@@ -2,11 +2,14 @@
 model_book.py
 
 Multi-year, month-wise Stage-2 Model Book breakout scanner & lazy JS chunk exporter.
-Captures two institutional Stage-2 patterns across all cached years (2020 -> present):
-  1. 50 Reclaim (50R): Prior >= +35% impulse, controlled pullback above rising 200 SMA
-     with >= 3 sessions below 50 SMA, then a strong high-volume reclaim of 10+20+50 MAs.
-  2. Base Breakout (BO): Prior >= +35% impulse, orderly Stage-2 base/flag (6%-26% DD)
-     above rising 200 SMA, breaking a >= 15-session pivot high on >= 1.8x RVOL & strong close.
+Captures three institutional Stage-2 patterns across all cached years (2020 -> present):
+  1. 50R (50 SMA TL Reclaim): Prior >= +35% impulse, ongoing consolidation (-7% to -25% DD)
+     below 52W/base high with >= 3d below 50 SMA, reclaiming/launching off 50 SMA & 10 SMA
+     while breaking a slant downward trendline or flat resistance shelf.
+  2. 10R (10 SMA TL Reclaim): Prior >= +35% impulse, consolidation holding above 50 SMA
+     (>= -8% at low bar), reclaiming/launching off 10 SMA while breaking a slant/flat shelf
+     inside the base before making new highs.
+  3. BO (Base Breakout): Stage-2 tight base/flag breaking a >= 15-session pivot high on >= 1.8x RVOL.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ import pandas as pd
 
 from . import config
 
-RULESET_VERSION = "v2_stage2_50r_bo"
+RULESET_VERSION = "v3_stage2_tl_reclaim"
 MIN_MODEL_BOOK_YEAR = 2020
 
 
@@ -136,12 +139,12 @@ def sync_model_book_cache(
     return stocks, mb_nifty
 
 
-def _precompute_ticker_arrays(df: pd.DataFrame, nifty_close: pd.Series) -> Optional[dict]:
-    """Compute technical indicator arrays once per stock across all historical years."""
-    if df is None or len(df) < 230:
+def precompute_ticker_arrays(df: pd.DataFrame, nifty_close: pd.Series) -> Optional[dict]:
+    """Compute technical indicator arrays once per stock across all available sessions."""
+    if df is None or len(df) < 225:
         return None
     clean = _norm_index(df)
-    if len(clean) < 230:
+    if len(clean) < 225:
         return None
 
     close = clean["Close"].to_numpy(dtype=float)
@@ -152,18 +155,19 @@ def _precompute_ticker_arrays(df: pd.DataFrame, nifty_close: pd.Series) -> Optio
     dates = clean.index
 
     s_close = pd.Series(close, index=dates)
-    ema10 = s_close.ewm(span=10, adjust=False).mean().to_numpy()
+    sma10 = s_close.rolling(10).mean().to_numpy()
     ema20 = s_close.ewm(span=20, adjust=False).mean().to_numpy()
     sma50 = s_close.rolling(50).mean().to_numpy()
     sma200 = s_close.rolling(200).mean().to_numpy()
+    vol_sma10 = pd.Series(vol).rolling(10).mean().to_numpy()
     vol_sma50 = pd.Series(vol).rolling(50).mean().to_numpy()
     turnover_20 = pd.Series(close * vol).rolling(20).mean().to_numpy() / 1e7
 
-    nf = nifty_close.reindex(dates).ffill().to_numpy(dtype=float) if not nifty_close.empty else np.full(len(clean), np.nan)
+    nf = nifty_close.reindex(dates).ffill().to_numpy(dtype=float) if (nifty_close is not None and not nifty_close.empty) else np.full(len(clean), np.nan)
     rs_line = np.where(nf > 0, close / nf, np.nan)
     rs_ma20 = pd.Series(rs_line).rolling(20).mean().to_numpy()
 
-    # Track unadjusted corporate action splits (overnight drop > 45%) to avoid corrupt forward stats
+    # Track unadjusted corporate action splits (overnight drop > 45%) to avoid corrupt stats
     prev_close = np.roll(close, 1)
     prev_close[0] = close[0]
     split_bar = (open_ / np.maximum(prev_close, 1e-6) < 0.55) | (close / np.maximum(prev_close, 1e-6) < 0.55)
@@ -177,15 +181,275 @@ def _precompute_ticker_arrays(df: pd.DataFrame, nifty_close: pd.Series) -> Optio
         "low": low,
         "close": close,
         "vol": vol,
-        "ema10": ema10,
+        "sma10": sma10,
         "ema20": ema20,
         "sma50": sma50,
         "sma200": sma200,
+        "vol_sma10": vol_sma10,
         "vol_sma50": vol_sma50,
         "turnover_20": turnover_20,
         "rs_line": rs_line,
         "rs_ma20": rs_ma20,
         "split_bar": split_bar,
+    }
+
+
+def detect_slant_or_flat_tl_break(h: np.ndarray, c: np.ndarray, pk: int, i: int) -> Tuple[bool, str]:
+    """
+    Detect whether close[i] freshly breaks either:
+      (A) A downward/flat trendline connecting two swing highs inside [pk .. i-3], OR
+      (B) A clear horizontal flat shelf (>= 15-session closing high inside the base).
+    """
+    swings = [pk]
+    for k in range(pk + 1, i - 2):
+        if h[k] >= h[k - 1] and h[k] >= h[k + 1]:
+            swings.append(k)
+    swings = list(dict.fromkeys(swings))
+
+    for a_idx in range(len(swings)):
+        k1 = swings[a_idx]
+        for b_idx in range(a_idx + 1, len(swings)):
+            k2 = swings[b_idx]
+            if (k2 - k1) < 4 or h[k2] > h[k1] * 1.005:
+                continue
+            slope = min(0.0, (h[k2] - h[k1]) / (k2 - k1))
+            proj_i = h[k1] + slope * (i - k1)
+            proj_prev = h[k1] + slope * (i - 1 - k1)
+            if c[i] > proj_i and c[i - 1] <= proj_prev * 1.005:
+                if c[i] > float(np.max(c[max(0, i - 8) : i])):
+                    return True, f"TL({i - k1}->{i - k2})"
+
+    if i >= 16:
+        prev_15 = float(np.max(c[i - 15 : i]))
+        prev_14 = float(np.max(c[i - 15 : i - 1]))
+        if c[i] > prev_15 and c[i - 1] <= prev_14:
+            return True, "Flat15D"
+    return False, ""
+
+
+def evaluate_tl_reclaim_bar(arr: dict, t: int) -> Optional[dict]:
+    """
+    Evaluate whether bar `t` is an Inside-Base Slant/Flat Trendline Break + 10/50 DMA Reclaim.
+    Returns matched signal dict or None. Shared by both live scanner and Model Book.
+    """
+    if t < 220:
+        return None
+    c = arr["close"]
+    o = arr["open"]
+    h = arr["high"]
+    l = arr["low"]
+    v = arr["vol"]
+    sma10 = arr["sma10"]
+    sma50 = arr["sma50"]
+    sma200 = arr["sma200"]
+    vs10 = arr["vol_sma10"]
+    vs50 = arr["vol_sma50"]
+    tov20 = arr["turnover_20"]
+    rs_line = arr["rs_line"]
+    rs_ma20 = arr["rs_ma20"]
+    split_bar = arr["split_bar"]
+
+    if (
+        np.isnan(sma200[t])
+        or np.isnan(sma50[t])
+        or np.isnan(sma10[t])
+        or np.isnan(vs50[t])
+        or vs50[t] <= 0
+        or np.isnan(vs10[t - 1])
+        or vs10[t - 1] <= 0
+    ):
+        return None
+    if c[t] < 40.0 or tov20[t] < 5.0:
+        return None
+
+    # 1. Stage-2 trend alignment: rising 200 SMA, constructive 50 SMA
+    if sma200[t] < sma200[t - 20] * 0.996:
+        return None
+    if sma50[t] < sma200[t] * 0.99 or sma50[t] < sma50[t - 20] * 0.975:
+        return None
+
+    # 2. Bar strength / gap-up + expansion
+    rng = h[t] - l[t]
+    day_gain = (c[t] / c[t - 1] - 1.0) * 100.0
+    gap_pct = (o[t] / c[t - 1] - 1.0) * 100.0
+    cpos = (c[t] - l[t]) / rng if rng > 0 else 0.0
+    rvol50 = v[t] / vs50[t]
+    rvol10_prev = v[t] / vs10[t - 1]
+    if day_gain < 2.2 or c[t] < o[t] * 0.99:
+        return None
+    if gap_pct < 2.5 and cpos < 0.60:
+        return None
+
+    # 3. Ongoing consolidation base (14..75 bars), still inside base (not at extended new highs)
+    ws = max(0, t - 80)
+    pk_slice = h[ws : t - 8]
+    if len(pk_slice) == 0:
+        return None
+    pk = ws + int(np.argmax(pk_slice))
+    base_days = int(t - pk)
+    if base_days < 14 or base_days > 75:
+        return None
+    if np.any(split_bar[max(0, pk - 125) : t + 1]):
+        return None
+
+    pk_h = float(h[pk])
+    low_rel = int(np.argmin(l[pk : t + 1]))
+    low_idx = pk + low_rel
+    base_low = float(l[low_idx])
+    base_dd = (pk_h - base_low) / pk_h * 100.0
+    if base_dd < 7.0 or base_dd > 25.0 or base_low < sma200[t] * 0.98:
+        return None
+
+    hi_52w = float(np.max(h[max(0, t - 252) : t + 1]))
+    pct_from_52h = (c[t] / hi_52w - 1.0) * 100.0 if hi_52w > 0 else -99.0
+    if pct_from_52h < -13.0 or c[t] > pk_h * 1.02:
+        return None
+
+    p_low = float(np.min(l[max(0, pk - 125) : pk + 1]))
+    prior_move = (pk_h / p_low - 1.0) * 100.0 if p_low > 0 else 0.0
+    if prior_move < 35.0:
+        return None
+
+    # 4. 50 SMA or 10 SMA reclaim / day-1 follow-through
+    sub50_s = max(pk, t - 35)
+    below_50 = int(np.sum(c[sub50_s:t] < sma50[sub50_s:t]))
+    is_50r = (
+        c[t] > sma50[t]
+        and c[t] > sma10[t]
+        and c[t] <= sma50[t] * 1.08
+        and below_50 >= 3
+        and (c[t - 1] <= sma50[t - 1] * 1.01 or c[t - 2] <= sma50[t - 2] * 1.005)
+    )
+
+    sub10_s = max(pk, t - 16)
+    below_10 = int(np.sum(c[sub10_s:t] < sma10[sub10_s:t]))
+    s50_at_low = sma50[low_idx] if not np.isnan(sma50[low_idx]) else sma50[t]
+    is_10r = (
+        c[t] > sma10[t]
+        and c[t] > sma50[t]
+        and c[t] <= sma10[t] * 1.075
+        and below_10 >= 2
+        and (c[t - 1] <= sma10[t - 1] * 1.016 or c[t - 2] <= sma10[t - 2] * 1.005)
+        and base_low >= s50_at_low * 0.92
+    )
+    if not (is_50r or is_10r):
+        return None
+
+    # 5. Break of slant downward trendline or flat resistance shelf
+    tl_ok, tl_desc = detect_slant_or_flat_tl_break(h, c, pk, t)
+    if not tl_ok:
+        return None
+
+    # 6. Volume expansion (or clean low-supply VCP TL break like BLISSGVS/CRAFTSMAN)
+    vol_ok = (rvol50 >= 1.25) or (rvol10_prev >= 1.35)
+    dry_tl_ok = tl_desc.startswith("TL(") and rvol50 >= 0.75 and cpos >= 0.65 and day_gain >= 2.5
+    if not (vol_ok or dry_tl_ok):
+        return None
+
+    # 7. Exclude circuit-locked / thinly traded charts and deep RS laggards
+    base_ranges = h[pk : t + 1] - l[pk : t + 1]
+    if float(np.mean((base_ranges <= 1e-6) | (v[pk : t + 1] <= 0))) > 0.10:
+        return None
+    if not np.isnan(rs_ma20[t]) and rs_line[t] < rs_ma20[t] * 0.96 and rs_line[t] <= rs_line[t - 3]:
+        return None
+
+    return {
+        "type": "50R" if is_50r else "10R",
+        "tl_desc": tl_desc,
+        "pk": pk,
+        "pk_h": pk_h,
+        "day_gain": day_gain,
+        "rvol": rvol50,
+        "prior_move": prior_move,
+        "base_dd": base_dd,
+        "base_days": base_days,
+        "below_ma": below_50 if is_50r else below_10,
+        "vs_52h": pct_from_52h,
+    }
+
+
+def _evaluate_bo_fallback(arr: dict, t: int) -> Optional[dict]:
+    """Detect Stage-2 Base Breakout (15D pivot break near high) when not triggered as 10R/50R."""
+    if t < 225:
+        return None
+    c = arr["close"]
+    o = arr["open"]
+    h = arr["high"]
+    l = arr["low"]
+    v = arr["vol"]
+    sma10 = arr["sma10"]
+    ema20 = arr["ema20"]
+    sma50 = arr["sma50"]
+    sma200 = arr["sma200"]
+    vs50 = arr["vol_sma50"]
+    tov20 = arr["turnover_20"]
+    rs_line = arr["rs_line"]
+    rs_ma20 = arr["rs_ma20"]
+    split_bar = arr["split_bar"]
+
+    if np.isnan(sma200[t]) or np.isnan(sma50[t]) or np.isnan(sma10[t]) or np.isnan(vs50[t]) or vs50[t] <= 0:
+        return None
+    if c[t] < 40.0 or tov20[t] < 5.0:
+        return None
+    if sma200[t] < sma200[t - 20] * 0.998 or sma50[t] <= sma200[t] * 1.02 or sma50[t] < sma50[t - 20] * 0.99:
+        return None
+    if c[t] <= sma50[t] or c[t] <= sma10[t] or c[t] <= ema20[t]:
+        return None
+
+    rng = h[t] - l[t]
+    day_gain = (c[t] / c[t - 1] - 1.0) * 100.0
+    cpos = (c[t] - l[t]) / rng if rng > 0 else 0.0
+    rvol = v[t] / vs50[t]
+    if c[t] <= o[t] or day_gain < 3.0 or cpos < 0.58 or rvol < 1.8 or c[t] > sma10[t] * 1.11:
+        return None
+
+    ws = max(0, t - 80)
+    pk_slice = h[ws : t - 10]
+    if len(pk_slice) == 0:
+        return None
+    pk = ws + int(np.argmax(pk_slice))
+    base_days = int(t - pk)
+    if base_days < 12 or base_days > 80 or np.any(split_bar[max(0, pk - 125) : t + 1]):
+        return None
+
+    pk_h = float(h[pk])
+    base_low = float(np.min(l[pk:t]))
+    base_dd = (pk_h - base_low) / pk_h * 100.0
+    if base_low <= sma200[t] * 1.015 or base_dd < 6.0 or base_dd > 26.0:
+        return None
+
+    p_low = float(np.min(l[max(0, pk - 125) : pk + 1]))
+    prior_move = (pk_h / p_low - 1.0) * 100.0 if p_low > 0 else 0.0
+    if prior_move < 35.0:
+        return None
+
+    if not (c[t] > np.max(c[t - 15 : t]) and c[t] >= pk_h * 0.92 and c[t] <= sma50[t] * 1.14):
+        return None
+    base_ranges = h[pk : t + 1] - l[pk : t + 1]
+    if float(np.mean((base_ranges <= 1e-6) | (v[pk : t + 1] <= 0))) > 0.10:
+        return None
+    if np.isnan(rs_ma20[t]) or (rs_line[t] < rs_ma20[t] * 0.995 and rs_line[t] <= rs_line[t - 5] * 1.02):
+        return None
+    rs_hi = float(np.nanmax(rs_line[max(0, t - 126) : t + 1]))
+    if rs_line[t] < rs_hi * 0.88:
+        return None
+
+    hi_52w = float(np.max(h[max(0, t - 252) : t + 1]))
+    pct_from_52h = (c[t] / hi_52w - 1.0) * 100.0 if hi_52w > 0 else 0.0
+    below_50 = int(np.sum(c[max(pk, t - 30) : t] < sma50[max(pk, t - 30) : t]))
+
+    return {
+        "type": "BO",
+        "tl_desc": "Base15D",
+        "pk": pk,
+        "pk_h": pk_h,
+        "day_gain": day_gain,
+        "rvol": rvol,
+        "prior_move": prior_move,
+        "base_dd": base_dd,
+        "base_days": base_days,
+        "below_ma": below_50,
+        "vs_52h": pct_from_52h,
     }
 
 
@@ -203,18 +467,8 @@ def _scan_year_on_arrays(
         return []
 
     c = arr["close"]
-    o = arr["open"]
     h = arr["high"]
     l = arr["low"]
-    v = arr["vol"]
-    ema10 = arr["ema10"]
-    ema20 = arr["ema20"]
-    sma50 = arr["sma50"]
-    sma200 = arr["sma200"]
-    vs50 = arr["vol_sma50"]
-    tov20 = arr["turnover_20"]
-    rs_line = arr["rs_line"]
-    rs_ma20 = arr["rs_ma20"]
     split_bar = arr["split_bar"]
     dates = arr["dates"]
     n = len(c)
@@ -224,93 +478,14 @@ def _scan_year_on_arrays(
     sym = ticker.replace(".NS", "")
 
     for t in idxs:
-        if t < 225 or (t - last_i) < 20:
-            continue
-        if np.isnan(sma200[t]) or np.isnan(sma50[t]) or np.isnan(vs50[t]) or vs50[t] <= 0:
-            continue
-        if c[t] < 40.0 or tov20[t] < 5.0:
+        if t < 225 or (t - last_i) < 18:
             continue
 
-        # 1. Stage-2 trend alignment: rising 200 SMA, 50 SMA > 200 SMA, flat/rising 50 SMA
-        if sma200[t] < sma200[t - 20] * 0.998:
-            continue
-        if sma50[t] <= sma200[t] * 1.02 or sma50[t] < sma50[t - 20] * 0.99:
-            continue
-        if c[t] <= sma50[t] or c[t] <= ema10[t] or c[t] <= ema20[t]:
+        sig = evaluate_tl_reclaim_bar(arr, int(t)) or _evaluate_bo_fallback(arr, int(t))
+        if sig is None:
             continue
 
-        # 2. Breakout bar strength & institutional volume
-        rng = h[t] - l[t]
-        day_gain = (c[t] / c[t - 1] - 1.0) * 100.0
-        cpos = (c[t] - l[t]) / rng if rng > 0 else 0.0
-        rvol = v[t] / vs50[t]
-        if c[t] <= o[t] or day_gain < 2.0 or cpos < 0.58 or rvol < 1.5:
-            continue
-        if c[t] > ema10[t] * 1.11:
-            continue
-
-        # 3. Coherent consolidation base strictly above rising 200 SMA
-        ws = max(0, t - 80)
-        pk_slice = h[ws : t - 10]
-        if len(pk_slice) == 0:
-            continue
-        pk = ws + int(np.argmax(pk_slice))
-        base_days = int(t - pk)
-        if base_days < 12 or base_days > 80:
-            continue
-
-        # Skip if an unadjusted corporate split occurred inside the base window
-        if np.any(split_bar[max(0, pk - 125) : t + 1]):
-            continue
-
-        pk_h = h[pk]
-        base_low = float(np.min(l[pk:t]))
-        if base_low <= sma200[t] * 1.015:
-            continue
-        base_dd = (pk_h - base_low) / pk_h * 100.0
-        if base_dd < 6.0 or base_dd > 26.0:
-            continue
-
-        p_low = float(np.min(l[max(0, pk - 125) : pk + 1]))
-        prior_move = (pk_h - p_low) / p_low * 100.0 if p_low > 0 else 0.0
-        if prior_move < 35.0:
-            continue
-
-        # 4. Classify pattern: 50 SMA Reclaim vs Stage-2 Base Breakout
-        sub_s = max(pk, t - 30)
-        below_50 = int(np.sum(c[sub_s:t] < sma50[sub_s:t]))
-        is_50r = (
-            c[t - 1] <= sma50[t - 1] * 1.005
-            and not (c[t - 1] > sma50[t - 1] and c[t - 2] > sma50[t - 2])
-            and below_50 >= 3
-            and c[t] <= sma50[t] * 1.08
-            and c[t] > np.max(c[t - 7 : t])
-        )
-        is_bo = (
-            c[t] > np.max(c[t - 15 : t])
-            and c[t] >= pk_h * 0.92
-            and day_gain >= 3.0
-            and rvol >= 1.8
-            and c[t] <= sma50[t] * 1.14
-        )
-        if not (is_50r or is_bo):
-            continue
-
-        # 5. Exclude circuit-locked / thinly traded charts
-        base_ranges = h[pk : t + 1] - l[pk : t + 1]
-        if float(np.mean((base_ranges <= 1e-6) | (v[pk : t + 1] <= 0))) > 0.10:
-            continue
-
-        # 6. RS leadership confirmation
-        if np.isnan(rs_ma20[t]):
-            continue
-        if rs_line[t] < rs_ma20[t] * 0.995 and rs_line[t] <= rs_line[t - 5] * 1.02:
-            continue
-        rs_hi = float(np.nanmax(rs_line[max(0, t - 126) : t + 1]))
-        if rs_line[t] < rs_hi * 0.88:
-            continue
-
-        # 7. Post-breakout follow-through (stopped cleanly before any corporate split cliff)
+        # Post-breakout follow-through (stopped cleanly before any corporate split cliff)
         post_end = n
         post_splits = np.where(split_bar[t + 1 :])[0]
         if len(post_splits) > 0:
@@ -329,13 +504,12 @@ def _scan_year_on_arrays(
             ret_now = 0.0
 
         risk_pdl = max(0.0, (c[t] - l[t]) / c[t] * 100.0)
-        setup_type = "50R" if is_50r else "BO"
         mb_score = (
             min(max(ft_gain, 0.0), 120.0) * 1.15
-            + min(prior_move, 160.0) * 0.30
-            + min(rvol, 5.0) * 8.0
-            + min(day_gain, 15.0) * 1.5
-            - base_dd * 0.35
+            + min(sig["prior_move"], 160.0) * 0.30
+            + min(sig["rvol"], 5.0) * 8.0
+            + min(sig["day_gain"], 15.0) * 1.5
+            - sig["base_dd"] * 0.35
         )
         d_str = dates[t].strftime("%Y-%m-%d")
         key = f"MB_{dates[t].strftime('%Y%m%d')}_{sym}"
@@ -348,16 +522,18 @@ def _scan_year_on_arrays(
                 "date": d_str,
                 "sym": sym,
                 "ticker": ticker,
-                "type": setup_type,
+                "type": sig["type"],
+                "tlDesc": sig["tl_desc"],
+                "vs52h": round(float(sig["vs_52h"]), 1),
                 "ind": industry,
                 "sec": sector,
                 "close": round(float(c[t]), 2),
-                "gain": round(float(day_gain), 1),
-                "rvol": round(float(rvol), 1),
-                "prior": round(float(prior_move), 0),
-                "dd": round(float(base_dd), 1),
-                "baseDays": base_days,
-                "below50": below_50,
+                "gain": round(float(sig["day_gain"]), 1),
+                "rvol": round(float(sig["rvol"]), 1),
+                "prior": round(float(sig["prior_move"]), 0),
+                "dd": round(float(sig["base_dd"]), 1),
+                "baseDays": int(sig["base_days"]),
+                "below50": int(sig["below_ma"]),
                 "risk": round(float(risk_pdl), 1),
                 "ft": round(float(ft_gain), 1),
                 "ftDays": ft_days,
@@ -375,7 +551,7 @@ def _scan_year_on_arrays(
 
 
 def _build_chart_chunk_entry(arr: dict, t_idx: int, post_end: int, setup_type: str) -> dict:
-    """Serialize compact bar array around breakout [-105, +75] for lazy JS loading."""
+    """Serialize compact bar array around breakout [-105, +75] with 10 SMA & 20/50/200 MAs."""
     s_idx = max(0, t_idx - 105)
     e_idx = min(post_end, t_idx + 76)
     dates = arr["dates"]
@@ -384,7 +560,7 @@ def _build_chart_chunk_entry(arr: dict, t_idx: int, post_end: int, setup_type: s
     l = arr["low"]
     c = arr["close"]
     v = arr["vol"]
-    e10 = arr["ema10"]
+    s10 = arr["sma10"]
     e20 = arr["ema20"]
     s50 = arr["sma50"]
     s200 = arr["sma200"]
@@ -399,7 +575,7 @@ def _build_chart_chunk_entry(arr: dict, t_idx: int, post_end: int, setup_type: s
                 round(float(l[i]), 2),
                 round(float(c[i]), 2),
                 int(round(float(v[i]))),
-                round(float(e10[i]), 2) if not np.isnan(e10[i]) else None,
+                round(float(s10[i]), 2) if not np.isnan(s10[i]) else None,
                 round(float(e20[i]), 2) if not np.isnan(e20[i]) else None,
                 round(float(s50[i]), 2) if not np.isnan(s50[i]) else None,
                 round(float(s200[i]), 2) if not np.isnan(s200[i]) else None,
@@ -430,8 +606,7 @@ def build_model_book_assets(
 ) -> Tuple[List[dict], List[int]]:
     """
     Scan all cached years (MIN_MODEL_BOOK_YEAR -> latest year), write lazy JS chart chunks
-    (`data/mb_<year>.js`) to every target data dir, export full CSV & TradingView watchlists,
-    and return (all_meta_rows_sorted, years_descending).
+    (`data/mb_<year>.js`) to every target data dir, export CSV, and return (meta_rows, years).
     """
     if not stocks or nifty_close is None or nifty_close.empty:
         return [], []
@@ -451,7 +626,6 @@ def build_model_book_assets(
             if pd.notna(rs)
         }
 
-    # Pre-check scan cache so frozen historical years don't need full recomputation daily
     scan_cache_path = config.MODEL_BOOK_SCAN_CACHE_FILE
     scan_cache: dict = {}
     if not force_recompute and os.path.exists(scan_cache_path):
@@ -468,7 +642,6 @@ def build_model_book_assets(
     latest_year = int(latest_date.year)
     years = list(range(latest_year, MIN_MODEL_BOOK_YEAR - 1, -1))
 
-    # Determine which years need scanning or JS chunk regeneration
     cached_years: dict = scan_cache.get("years", {})
     years_needing_scan: List[int] = []
     for yr in years:
@@ -476,14 +649,13 @@ def build_model_book_assets(
         chunks_present = all(
             os.path.exists(os.path.join(d, f"mb_{yr}.js")) for d in target_data_dirs
         )
-        # Re-scan active year & prior year (for rolling 90-bar FT updates) or any missing chunk
         if entry is None or yr >= latest_year - 1 or not chunks_present:
             years_needing_scan.append(yr)
 
     precomputed: Dict[str, dict] = {}
     if years_needing_scan:
         for ticker, df in stocks.items():
-            arr = _precompute_ticker_arrays(df, nifty_close)
+            arr = precompute_ticker_arrays(df, nifty_close)
             if arr is not None:
                 precomputed[ticker] = arr
 
@@ -523,7 +695,6 @@ def build_model_book_assets(
             cached_years[yr] = {"meta": yr_rows, "built_on": latest_date_str}
         else:
             yr_rows = cached_years[yr]["meta"]
-            # Refresh current live RS rating without rebuilding heavy chart files
             for r in yr_rows:
                 r["rsLive"] = live_rs_map.get(r["ticker"], -1)
 
@@ -531,7 +702,6 @@ def build_model_book_assets(
 
     all_meta.sort(key=lambda r: (r["date"], r["ft"], r["score"]), reverse=True)
 
-    # Persist scan cache atomically
     os.makedirs(os.path.dirname(scan_cache_path), exist_ok=True)
     tmp_cache = scan_cache_path + ".tmp"
     with open(tmp_cache, "wb") as f:
@@ -541,7 +711,6 @@ def build_model_book_assets(
         )
     os.replace(tmp_cache, scan_cache_path)
 
-    # Export clean flat CSV of all monthly breakouts
     if all_meta and out_dir:
         os.makedirs(out_dir, exist_ok=True)
         csv_path = os.path.join(out_dir, f"RS_Model_Book_Monthly_{date_stamp}.csv")

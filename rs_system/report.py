@@ -203,6 +203,7 @@ def generate_dashboard(
     first_consol_df: pd.DataFrame = None,
     power_base_df: pd.DataFrame = None,
     reclaimed_50_sma_df: pd.DataFrame = None,
+    tl_reclaim_df: pd.DataFrame = None,
     rs_above_200ma_df: pd.DataFrame = None,
     model_book_meta: list = None,
     model_book_years: list = None,
@@ -242,7 +243,7 @@ def generate_dashboard(
     for df_cand in [
         stock_rs.head(TOP_STOCKS_DISPLAY) if stock_rs is not None else None,
         leaders,
-        basing_df, launch_pad_df, reclaimed_10_sma_df, reclaimed_50_sma_df, rs_above_200ma_df,
+        basing_df, launch_pad_df, reclaimed_10_sma_df, reclaimed_50_sma_df, tl_reclaim_df, rs_above_200ma_df,
         ipo_reclaimed_10_sma_df, breakaway_gaps_df, gap_and_hold_df, ipo_gaps_df, first_consol_df, power_base_df
     ]:
         if df_cand is not None and not df_cand.empty and 'Ticker' in df_cand.columns:
@@ -340,6 +341,17 @@ def generate_dashboard(
                 'points': pts,
             }
     rs_line_json = json.dumps(rs_line_data)
+
+    tl_reclaim_meta = {}
+    if tl_reclaim_df is not None and not tl_reclaim_df.empty:
+        for _, r_row in tl_reclaim_df.iterrows():
+            sym_c = str(r_row.get('Ticker', '')).replace('.NS', '')
+            if sym_c:
+                tl_reclaim_meta[sym_c] = {
+                    'date': str(r_row.get('TL_Date', '')),
+                    'type': str(r_row.get('TL_Type', '10R')),
+                }
+    tl_reclaim_json = json.dumps(tl_reclaim_meta)
 
     # Extract NSE Sector/Thematic/Broad Index candlesticks & Market-Cap Regime chart data
     regime_payload = {"dates": [], "series": []}
@@ -1011,6 +1023,64 @@ def generate_dashboard(
                     <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{rec_date}</strong> ({ago_txt})</span><span>+{rec_prior:.0f}% leg · {rec_days}d ({rec_dd:.1f}%) · {rec_rvol:.1f}x</span></div>
                 </div>
                 <div class="chart-card-canvas" id="chart-reclaim50-{ticker_clean}"></div>
+            </div>"""
+
+    # ── Build Inside-Base TL Reclaim (10/50 DMA) rows & cards ──
+    tl_reclaim_rows = ""
+    tl_reclaim_cards = ""
+    tl_reclaim_count = 0
+    if tl_reclaim_df is not None:
+        tl_reclaim_count = len(tl_reclaim_df)
+        for i, (_, row) in enumerate(tl_reclaim_df.iterrows()):
+            ticker_clean = str(row.get('Ticker', '—')).replace('.NS', '')
+            price = row.get('Current_Price', 0)
+            rs_val = int(row.get('RS_Percentile', 0))
+            pct_high = row.get('Pct_From_High', 0)
+            ind_name = row.get('Industry', 'Unknown')
+            tl_type = str(row.get('TL_Type', '10R'))
+            tl_desc = str(row.get('TL_Desc', '—'))
+            tl_date = str(row.get('TL_Date', '—'))
+            tl_ago = int(row.get('TL_Days_Ago', 0))
+            tl_gain = row.get('TL_Gain_Pct', 0)
+            tl_rvol = row.get('TL_RVOL', 0)
+            tl_prior = row.get('TL_Prior_Gain', 0)
+            tl_dd = row.get('TL_Base_DD', 0)
+            tl_days = int(row.get('TL_Base_Days', 0))
+            tl_vs52 = row.get('TL_Vs_52H', 0)
+            tl_pdl = row.get('TL_Risk_PDL', 0)
+            ago_txt = "Today" if tl_ago == 0 else f"{tl_ago}d ago"
+            type_color = "#ff9100" if tl_type == "10R" else "#38bdf8"
+            tl_reclaim_rows += f"""
+            <tr data-pct-from-high="{pct_high:.2f}" data-base-depth="{tl_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <td class="rank-cell">{i + 1}</td>
+                <td class="sticky-col">{get_copy_html(ticker_clean)}</td>
+                <td><span style="color:{type_color}; font-family:var(--mono); font-weight:700; font-size:11px;">{tl_type}</span></td>
+                <td style="font-family:var(--mono); color:var(--cyan);">{tl_date} <span style="color:var(--text-muted);font-size:11px;">({ago_txt})</span></td>
+                <td class="industry-cell">{ind_name}</td>
+                <td>₹{_format_num(price)}</td>
+                <td style="color:#00e676; font-weight:600;">+{tl_gain:.1f}%</td>
+                <td style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">{tl_desc}</td>
+                <td style="color:#ff9100; font-weight:600;">+{tl_prior:.0f}%</td>
+                <td>{tl_days}d (<span style="color:{_rs_color(tl_dd, True)}">{tl_dd:.1f}%</span>)</td>
+                <td style="color:{_rs_color(tl_vs52, True)}; font-family:var(--mono);">{tl_vs52:.1f}%</td>
+                <td style="color:#ffee58; font-family:var(--mono); font-weight:600;">{tl_rvol:.1f}x</td>
+                <td style="font-family:var(--mono); color:{'#00e676' if tl_pdl <= 6.0 else '#ffee58'};">-{tl_pdl:.1f}%</td>
+                <td class="rs-cell" style="color:{_rs_color(rs_val)}">{rs_val}</td>
+                <td>{_format_volume(row.get('Avg_Volume', 0))}</td>
+            </tr>"""
+            tl_reclaim_cards += f"""
+            <div class="chart-card" data-orig-idx="{i}" data-rs="{rs_val}" data-pct-from-high="{pct_high:.2f}" data-base-depth="{tl_dd:.2f}" data-industry="{ind_name}" data-ticker="{ticker_clean}">
+                <div class="chart-card-header">
+                    <div class="chart-card-top">
+                        <div class="chart-card-title">
+                            {get_copy_html(ticker_clean)}
+                            <span class="chart-card-rs" style="color:{type_color};">{tl_type} · RS {rs_val}</span>
+                        </div>
+                        {_card_actions_html('tlreclaim', ticker_clean)}
+                    </div>
+                    <div class="chart-card-meta"><span>₹{_format_num(price)}</span><span><strong style="color:var(--cyan);">{tl_date}</strong> ({tl_desc})</span><span>+{tl_gain:.1f}% · {tl_rvol:.1f}x · 52W {tl_vs52:.1f}%</span></div>
+                </div>
+                <div class="chart-card-canvas" id="chart-tlreclaim-{ticker_clean}"></div>
             </div>"""
 
     # ── Build Awakening Movers (Dormant -> RS & HVE Turnaround) rows & cards ──
@@ -1950,6 +2020,7 @@ def generate_dashboard(
       <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="tlreclaim" onclick="showTab('tlreclaim', this)">TL Reclaim <span class="tab-count">{tl_reclaim_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="modelbook" onclick="showTab('modelbook', this)">Model Book <span class="tab-count">{model_book_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">Awakening Movers <span class="tab-count">{rs200_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
@@ -2387,6 +2458,54 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: TL Reclaim (Inside-Base Slant/Flat TL + 10/50 DMA Reclaim) -->
+  <div id="tab-tlreclaim" class="tab-panel">
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--cyan); background:rgba(56,189,248,0.14);">TL</span>
+            <span class="section-title">Inside-Base Trendline Break + 10 / 50 DMA Reclaim (Last 7d)</span>
+            <span class="count-pill" id="count-badge-tlreclaim">{tl_reclaim_count}</span>
+          </div>
+          <button class="copy-all-btn" onclick="copyAllTickers(this, 'table-tlreclaim')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Filtered
+          </button>
+        </div>
+        {_grid_toolbar_html('tlreclaim')}
+        <div class="chips-band" id="chips-tlreclaim"></div>
+      </div>
+      <div class="table-wrap" id="view-table-tlreclaim">
+        <table id="table-tlreclaim" class="sticky-first-two">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>MA</th>
+              <th>Trigger Date</th>
+              <th>Industry</th>
+              <th>Price</th>
+              <th>Day %</th>
+              <th>Structure</th>
+              <th>Prior Leg</th>
+              <th>Base (Days / DD)</th>
+              <th>vs 52W</th>
+              <th>RVOL</th>
+              <th>PDL Risk</th>
+              <th>RS</th>
+              <th>Avg Vol</th>
+            </tr>
+          </thead>
+          <tbody>{tl_reclaim_rows}</tbody>
+        </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-tlreclaim" style="display:none;">
+        {tl_reclaim_cards}
+      </div>
+    </div>
+  </div>
+
   <!-- Tab: Awakening Movers (Dormant -> High RS + ROC + HVE) -->
   <div id="tab-rs200" class="tab-panel">
     <div class="section">
@@ -2777,8 +2896,9 @@ def generate_dashboard(
               <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-modelbook">3 Col</button>
             </div>
             <select id="mb-type-filter" class="ctrl-select" onchange="mbSetType(this.value)" aria-label="Breakout pattern">
-              <option value="ALL">All Setups (50R + Base BO)</option>
-              <option value="50R">50 SMA Reclaim (50R)</option>
+              <option value="ALL">All Setups (10R + 50R + BO)</option>
+              <option value="10R">10 SMA TL Reclaim (10R)</option>
+              <option value="50R">50 SMA TL Reclaim (50R)</option>
               <option value="BO">Base Breakout (BO)</option>
             </select>
             <select id="mb-ft-filter" class="ctrl-select" onchange="mbSetMinFT(this.value)" aria-label="Minimum follow-through">
@@ -2915,7 +3035,8 @@ def generate_dashboard(
       {{ id: 'table-breakaway', tag: '09. BREAKAWAY GAPS' }},
       {{ id: 'table-gaphold', tag: '10. GAP & HOLD' }},
       {{ id: 'table-ipogap', tag: '11. IPO GAPS' }},
-      {{ id: 'table-leaders', tag: '12. LEADERS IN LEADING GROUPS' }}
+      {{ id: 'table-leaders', tag: '12. LEADERS IN LEADING GROUPS' }},
+      {{ id: 'table-tlreclaim', tag: '13. INSIDE-BASE TL RECLAIM' }}
     ];
 
     let fullOutput = [];
@@ -3088,7 +3209,7 @@ def generate_dashboard(
 
   // Run on load (sync chips + filters + restore active tab)
   setTimeout(() => {{
-    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
+    ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'tlreclaim', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'].forEach(k => {{
       buildIndustryChips(k);
       applyTabFilters(k);
     }});
@@ -3471,8 +3592,9 @@ def generate_dashboard(
   // ── Candle & Indicator Data for Chart Grid ──
   const candlesData = {candles_json};
   const rsLineData = {rs_line_json};
+  const tlReclaimMeta = {tl_reclaim_json};
   const chartsCreated = {{}};
-  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
+  const allGridTabs = ['sectors', 'stocks', 'leaders', 'powerbase', 'firstconsol', 'basing', 'launchpad', 'reclaim50', 'tlreclaim', 'rs200', 'reclaim10', 'iporeclaim10', 'breakaway', 'gaphold', 'ipogap'];
   let currentMAMode = '10-50';
   let currentBarsCount = 120;
   let currentGridCols = 3;
@@ -3806,6 +3928,15 @@ def generate_dashboard(
           text: 'RS200',
         }}]);
       }}
+    }} else if (tabKey === 'tlreclaim' && tlReclaimMeta && tlReclaimMeta[ticker] && tlReclaimMeta[ticker].date) {{
+      const tlInfo = tlReclaimMeta[ticker];
+      candleSeries.setMarkers([{{
+        time: tlInfo.date,
+        position: 'belowBar',
+        color: tlInfo.type === '10R' ? '#ff9100' : '#38bdf8',
+        shape: 'arrowUp',
+        text: tlInfo.type || 'TL',
+      }}]);
     }}
 
     const bLen = bars.length;
@@ -4092,9 +4223,11 @@ def generate_dashboard(
     if (tbody) {{
       const rowsToShow = list.slice(0, 300);
       tbody.innerHTML = rowsToShow.map((r, i) => {{
-        const tagBadge = r.type === '50R'
-          ? '<span style="color:#38bdf8;font-family:var(--mono);font-size:11px;font-weight:600;">50R</span>'
-          : '<span style="color:#00e676;font-family:var(--mono);font-size:11px;font-weight:600;">BO</span>';
+        const tagBadge = r.type === '10R'
+          ? '<span style="color:#ff9100;font-family:var(--mono);font-size:11px;font-weight:600;">10R</span>'
+          : (r.type === '50R'
+            ? '<span style="color:#38bdf8;font-family:var(--mono);font-size:11px;font-weight:600;">50R</span>'
+            : '<span style="color:#00e676;font-family:var(--mono);font-size:11px;font-weight:600;">BO</span>');
         const rsTxt = r.rsLive >= 0 ? `<span class="rs-cell">${{r.rsLive}}</span>` : '<span style="color:var(--text-muted)">—</span>';
         const ftTxt = r.barsSince < 5 ? `<span style="color:var(--cyan);">New (${{r.barsSince}}d)</span>` : `<span style="color:${{mbPctColor(r.ft)}};font-weight:600;">+${{r.ft.toFixed(1)}}%</span> <span style="color:var(--text-muted);font-size:11px;">(${{r.ftDays}}d)</span>`;
         const nowSign = r.retNow >= 0 ? '+' : '';
@@ -4149,9 +4282,9 @@ def generate_dashboard(
     cs.setMarkers([{{
       time: payload.marker,
       position: 'belowBar',
-      color: payload.type === '50R' ? '#38bdf8' : '#00e676',
+      color: payload.type === '10R' ? '#ff9100' : (payload.type === '50R' ? '#38bdf8' : '#00e676'),
       shape: 'arrowUp',
-      text: payload.type === '50R' ? '50R' : 'BO',
+      text: payload.type || 'BO',
     }}]);
     const vs = chart.addHistogramSeries({{ priceFormat: {{ type: 'volume' }}, priceScaleId: '', lastValueVisible: false, priceLineVisible: false, scaleMargins: {{ top: 0.78, bottom: 0 }} }});
     vs.setData(raw.map(b => ({{ time: b[0], value: b[5], color: b[4] >= b[1] ? 'rgba(0,230,118,0.36)' : 'rgba(239,83,80,0.36)' }})));
@@ -4180,7 +4313,7 @@ def generate_dashboard(
     if (moreWrap) moreWrap.style.display = list.length > slice.length ? 'block' : 'none';
 
     gridWrap.innerHTML = slice.map(r => {{
-      const tagColor = r.type === '50R' ? '#38bdf8' : '#00e676';
+      const tagColor = r.type === '10R' ? '#ff9100' : (r.type === '50R' ? '#38bdf8' : '#00e676');
       const nowSign = r.retNow >= 0 ? '+' : '';
       return `<div class="chart-card" data-mb-key="${{r.key}}" data-mb-year="${{r.year}}">
         <div class="chart-card-header">
@@ -4241,7 +4374,7 @@ def generate_dashboard(
     modalState.mbKey = key;
     modalState.tabKey = 'modelbook';
     modalState.ticker = r.sym;
-    const tagColor = r.type === '50R' ? '#38bdf8' : '#00e676';
+    const tagColor = r.type === '10R' ? '#ff9100' : (r.type === '50R' ? '#38bdf8' : '#00e676');
     const nowSign = r.retNow >= 0 ? '+' : '';
     titleEl.innerHTML = `<span class="mono" style="font-size:16px;font-weight:700;">${{r.sym}}</span>` +
       `<span class="chart-card-rs" style="color:${{tagColor}};">${{r.type}} · ${{r.date}}</span>` +
