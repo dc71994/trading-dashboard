@@ -713,7 +713,9 @@ def build_model_book_assets(
 
     if all_meta and out_dir:
         os.makedirs(out_dir, exist_ok=True)
-        csv_path = os.path.join(out_dir, f"RS_Model_Book_Monthly_{date_stamp}.csv")
-        pd.DataFrame(all_meta).to_csv(csv_path, index=False)
+        df_all = pd.DataFrame(all_meta)
+        df_all.to_csv(os.path.join(out_dir, f"RS_Model_Book_Monthly_{date_stamp}.csv"), index=False)
+        df_tl = df_all[df_all["type"].isin(["10R", "50R"])]
+        df_tl.to_csv(os.path.join(out_dir, f"RS_TL_Reclaim_Monthly_{date_stamp}.csv"), index=False)
 
     return all_meta, years

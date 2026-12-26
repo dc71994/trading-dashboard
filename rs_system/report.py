@@ -186,6 +186,113 @@ def _grid_toolbar_html(tab_key: str, depth_filter_id: str = "") -> str:
         </div>"""
 
 
+def _monthly_browser_panel_html(
+    b_key: str,
+    sec_num: str,
+    title: str,
+    total_count: int,
+    type_options_html: str,
+    show_tl_cols: bool = False,
+) -> str:
+    """Render a reusable Month-by-Month browser panel powered by lazy per-year chart chunks."""
+    extra_th = "<th>Structure</th>" if show_tl_cols else ""
+    extra_vs_th = "<th>vs 52W</th>" if show_tl_cols else ""
+    return f"""
+  <div id="tab-{b_key}" class="tab-panel">
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--cyan); background:rgba(56,189,248,0.14);">{sec_num}</span>
+            <span class="section-title">{title}</span>
+            <span class="count-pill" id="count-badge-{b_key}">{total_count}</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="copy-all-btn" onclick="copyMBTickers(this, false, '{b_key}')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              Copy Filtered
+            </button>
+            <button class="copy-all-btn" onclick="copyMBTickers(this, true, '{b_key}')" title="Copy TradingView sections grouped by month">
+              Copy Month Tags
+            </button>
+          </div>
+        </div>
+        <div class="toolbar-band">
+          <div class="toolbar-controls">
+            <div class="view-switch" role="group" aria-label="Display mode">
+              <button class="view-switch-btn active" onclick="switchMBView('table', '{b_key}')" id="btn-view-{b_key}-table">≡ Table</button>
+              <button class="view-switch-btn" onclick="switchMBView('grid', '{b_key}')" id="btn-view-{b_key}-grid">⊞ Chart Grid</button>
+            </div>
+            <div class="view-switch col-switch" id="col-switch-{b_key}" style="display:none;" role="group" aria-label="Grid columns">
+              <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-{b_key}">2 Col</button>
+              <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-{b_key}">3 Col</button>
+            </div>
+            <select id="{b_key}-type-filter" class="ctrl-select" onchange="mbSetType(this.value, '{b_key}')" aria-label="Setup type">
+              {type_options_html}
+            </select>
+            <select id="{b_key}-ft-filter" class="ctrl-select" onchange="mbSetMinFT(this.value, '{b_key}')" aria-label="Minimum follow-through">
+              <option value="-999">FT: All Moves</option>
+              <option value="15">FT: +15%+</option>
+              <option value="30">FT: +30%+ (Textbook)</option>
+              <option value="50">FT: +50%+ (Super)</option>
+            </select>
+            <select id="grid-ma-filter-{b_key}" class="ctrl-select" onchange="updateGlobalMA(this.value)" aria-label="Moving averages">
+              <option value="10-50">MAs: 10 SMA + 50 SMA</option>
+              <option value="10-20-50">MAs: 10 + 20 + 50</option>
+              <option value="all">MAs: All (10, 20, 50, 200)</option>
+              <option value="none">MAs: Candles Only</option>
+            </select>
+            <select id="{b_key}-sort-filter" class="ctrl-select" onchange="mbSetSort(this.value, '{b_key}')" aria-label="Sort results">
+              <option value="date-desc">Sort: Breakout Date (Newest)</option>
+              <option value="ft-desc">Sort: Max Follow-Through %</option>
+              <option value="now-desc">Sort: Return To Date %</option>
+              <option value="prior-desc">Sort: Prior Run %</option>
+              <option value="rvol-desc">Sort: Breakout RVOL</option>
+              <option value="score-desc">Sort: Quality Score</option>
+            </select>
+          </div>
+          <div class="toolbar-search">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <input type="search" id="search-{b_key}" class="ctrl-search" placeholder="Search ticker or industry..." oninput="mbRender('{b_key}')" aria-label="Search setups" />
+          </div>
+        </div>
+        <div class="chips-band" id="{b_key}-year-chips"></div>
+        <div class="chips-band" id="{b_key}-month-chips"></div>
+        <div class="chips-band" id="chips-{b_key}"></div>
+      </div>
+      <div class="table-wrap" id="view-table-{b_key}">
+        <table id="table-{b_key}" class="sticky-first-two">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>MA</th>
+              <th>Breakout</th>
+              {extra_th}
+              <th>Industry</th>
+              <th>Close</th>
+              <th>Day %</th>
+              <th>RVOL</th>
+              <th>Prior Run</th>
+              <th>Base (Days / DD)</th>
+              {extra_vs_th}
+              <th>Max FT (90d)</th>
+              <th>To Date</th>
+              <th>Live RS</th>
+              <th>Chart</th>
+            </tr>
+          </thead>
+          <tbody id="{b_key}-table-body"></tbody>
+        </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-{b_key}" style="display:none;"></div>
+      <div id="{b_key}-grid-more-wrap" style="display:none; text-align:center; padding:16px 0;">
+        <button class="copy-all-btn" onclick="mbLoadMoreCards('{b_key}')">Show More Charts</button>
+      </div>
+    </div>
+  </div>"""
+
+
 def generate_dashboard(
     stock_rs: pd.DataFrame,
     industry_rs: pd.DataFrame,
@@ -1148,9 +1255,33 @@ def generate_dashboard(
     leader_count = len(leaders)
     model_book_list = model_book_meta or []
     model_book_count = len(model_book_list)
+    tl_monthly_count = sum(1 for r in model_book_list if r.get('type') in ('10R', '50R'))
     model_book_json = json.dumps(model_book_list, separators=(',', ':'))
     model_book_years_json = json.dumps(
         model_book_years or sorted({int(r['year']) for r in model_book_list}, reverse=True)
+    )
+    tl_monthly_panel_html = _monthly_browser_panel_html(
+        b_key="tlmonthly",
+        sec_num="TM",
+        title="Inside-Base Trendline + 10 / 50 DMA Reclaim (Monthly · Starts This Month)",
+        total_count=tl_monthly_count,
+        type_options_html="""
+              <option value="ALL">All TL Reclaims (10R + 50R)</option>
+              <option value="10R">10 SMA TL Reclaim (10R)</option>
+              <option value="50R">50 SMA TL Reclaim (50R)</option>""",
+        show_tl_cols=True,
+    )
+    model_book_panel_html = _monthly_browser_panel_html(
+        b_key="modelbook",
+        sec_num="MB",
+        title="Stage-2 Model Book Breakouts (Month-by-Month · All Cached Years)",
+        total_count=model_book_count,
+        type_options_html="""
+              <option value="ALL">All Setups (10R + 50R + BO)</option>
+              <option value="10R">10 SMA TL Reclaim (10R)</option>
+              <option value="50R">50 SMA TL Reclaim (50R)</option>
+              <option value="BO">Base Breakout (BO)</option>""",
+        show_tl_cols=False,
     )
 
     # ── Generate HTML ──
@@ -2017,6 +2148,7 @@ def generate_dashboard(
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="tlreclaim" onclick="showTab('tlreclaim', this)">TL Reclaim <span class="tab-count">{tl_reclaim_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="tlmonthly" onclick="showTab('tlmonthly', this)">TL Monthly <span class="tab-count">{tl_monthly_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="modelbook" onclick="showTab('modelbook', this)">Model Book <span class="tab-count">{model_book_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">Awakening Movers <span class="tab-count">{rs200_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
@@ -2861,101 +2993,11 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: TL Monthly (10R + 50R Inside-Base TL Reclaims Starting This Month) -->
+{tl_monthly_panel_html}
+
   <!-- Tab: Model Book (Month-by-Month 2020-Present Breakouts) -->
-  <div id="tab-modelbook" class="tab-panel">
-    <div class="section">
-      <div class="panel-header-card">
-        <div class="title-band">
-          <div class="title-band-left">
-            <span class="section-num" style="color:var(--cyan); background:rgba(56,189,248,0.14);">MB</span>
-            <span class="section-title">Stage-2 Model Book Breakouts (Month-by-Month · All Cached Years)</span>
-            <span class="count-pill" id="count-badge-modelbook">{model_book_count}</span>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="copy-all-btn" onclick="copyMBTickers(this, false)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-              Copy Filtered
-            </button>
-            <button class="copy-all-btn" onclick="copyMBTickers(this, true)" title="Copy TradingView sections grouped by month">
-              Copy Month Tags
-            </button>
-          </div>
-        </div>
-        <div class="toolbar-band">
-          <div class="toolbar-controls">
-            <div class="view-switch" role="group" aria-label="Model Book display mode">
-              <button class="view-switch-btn active" onclick="switchMBView('table')" id="btn-view-modelbook-table">≡ Table</button>
-              <button class="view-switch-btn" onclick="switchMBView('grid')" id="btn-view-modelbook-grid">⊞ Chart Grid</button>
-            </div>
-            <div class="view-switch col-switch" id="col-switch-modelbook" style="display:none;" role="group" aria-label="Model Book grid columns">
-              <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-modelbook">2 Col</button>
-              <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-modelbook">3 Col</button>
-            </div>
-            <select id="mb-type-filter" class="ctrl-select" onchange="mbSetType(this.value)" aria-label="Breakout pattern">
-              <option value="ALL">All Setups (10R + 50R + BO)</option>
-              <option value="10R">10 SMA TL Reclaim (10R)</option>
-              <option value="50R">50 SMA TL Reclaim (50R)</option>
-              <option value="BO">Base Breakout (BO)</option>
-            </select>
-            <select id="mb-ft-filter" class="ctrl-select" onchange="mbSetMinFT(this.value)" aria-label="Minimum follow-through">
-              <option value="-999">FT: All Moves</option>
-              <option value="15">FT: +15%+</option>
-              <option value="30">FT: +30%+ (Textbook)</option>
-              <option value="50">FT: +50%+ (Super)</option>
-            </select>
-            <select id="grid-ma-filter-modelbook" class="ctrl-select" onchange="updateGlobalMA(this.value)" aria-label="Moving averages">
-              <option value="10-50">MAs: 10 EMA + 50 SMA</option>
-              <option value="10-20-50">MAs: 10 + 20 + 50</option>
-              <option value="all">MAs: All (10, 20, 50, 200)</option>
-              <option value="none">MAs: Candles Only</option>
-            </select>
-            <select id="mb-sort-filter" class="ctrl-select" onchange="mbSetSort(this.value)" aria-label="Sort Model Book">
-              <option value="date-desc">Sort: Breakout Date (Newest)</option>
-              <option value="ft-desc">Sort: Max Follow-Through %</option>
-              <option value="now-desc">Sort: Return To Date %</option>
-              <option value="prior-desc">Sort: Prior Run %</option>
-              <option value="rvol-desc">Sort: Breakout RVOL</option>
-              <option value="score-desc">Sort: Model Book Score</option>
-            </select>
-          </div>
-          <div class="toolbar-search">
-            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-            <input type="search" id="search-modelbook" class="ctrl-search" placeholder="Search ticker or industry..." oninput="mbRender()" aria-label="Search Model Book stocks" />
-          </div>
-        </div>
-        <div class="chips-band" id="mb-year-chips"></div>
-        <div class="chips-band" id="mb-month-chips"></div>
-        <div class="chips-band" id="chips-modelbook"></div>
-      </div>
-      <div class="table-wrap" id="view-table-modelbook">
-        <table id="table-modelbook" class="sticky-first-two">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Ticker</th>
-              <th>Setup</th>
-              <th>Breakout</th>
-              <th>Industry</th>
-              <th>Close</th>
-              <th>Day %</th>
-              <th>RVOL</th>
-              <th>Prior Run</th>
-              <th>Base (Days / DD)</th>
-              <th>Max FT (90d)</th>
-              <th>To Date</th>
-              <th>Live RS</th>
-              <th>Chart</th>
-            </tr>
-          </thead>
-          <tbody id="mb-table-body"></tbody>
-        </table>
-      </div>
-      <div class="chart-grid cols-3" id="view-grid-modelbook" style="display:none;"></div>
-      <div id="mb-grid-more-wrap" style="display:none; text-align:center; padding:16px 0;">
-        <button class="copy-all-btn" onclick="mbLoadMoreCards()">Show More Charts</button>
-      </div>
-    </div>
-  </div>
+{model_book_panel_html}
 
 </div>
 
@@ -3089,8 +3131,8 @@ def generate_dashboard(
       targetBtn.scrollIntoView({{ behavior: 'smooth', block: 'nearest', inline: 'center' }});
     }}
     try {{ localStorage.setItem('rs_active_tab', name); }} catch (e) {{}}
-    if (name === 'modelbook') {{
-      initModelBookTab();
+    if (name === 'modelbook' || name === 'tlmonthly') {{
+      initMBBrowser(name);
       return;
     }}
     if (typeof allGridTabs !== 'undefined' && allGridTabs.includes(name)) {{
@@ -3689,17 +3731,19 @@ def generate_dashboard(
         b3.classList.toggle('active', cols !== 2);
       }}
     }});
-    const mbGrid = document.getElementById('view-grid-modelbook');
-    if (mbGrid) {{
-      mbGrid.classList.toggle('cols-2', cols === 2);
-      mbGrid.classList.toggle('cols-3', cols !== 2);
-      const mb2 = document.getElementById('btn-col-2-modelbook');
-      const mb3 = document.getElementById('btn-col-3-modelbook');
-      if (mb2 && mb3) {{
-        mb2.classList.toggle('active', cols === 2);
-        mb3.classList.toggle('active', cols !== 2);
+    ['modelbook', 'tlmonthly'].forEach(bKey => {{
+      const mbGrid = document.getElementById(`view-grid-${{bKey}}`);
+      if (mbGrid) {{
+        mbGrid.classList.toggle('cols-2', cols === 2);
+        mbGrid.classList.toggle('cols-3', cols !== 2);
+        const mb2 = document.getElementById(`btn-col-2-${{bKey}}`);
+        const mb3 = document.getElementById(`btn-col-3-${{bKey}}`);
+        if (mb2 && mb3) {{
+          mb2.classList.toggle('active', cols === 2);
+          mb3.classList.toggle('active', cols !== 2);
+        }}
       }}
-    }}
+    }});
 
     setTimeout(() => {{
       Object.keys(chartsCreated).forEach(canvasId => {{
@@ -3741,8 +3785,10 @@ def generate_dashboard(
       const sel = document.getElementById(`grid-ma-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
-    const mbMaSel = document.getElementById('grid-ma-filter-modelbook');
-    if (mbMaSel) mbMaSel.value = val;
+    ['modelbook', 'tlmonthly'].forEach(bKey => {{
+      const sel = document.getElementById(`grid-ma-filter-${{bKey}}`);
+      if (sel) sel.value = val;
+    }});
 
     const applyVisible = (cObj) => {{
       if (!cObj) return;
@@ -3752,7 +3798,7 @@ def generate_dashboard(
       cObj.sma200.applyOptions({{ visible: (val === 'all') }});
     }};
     Object.keys(chartsCreated).forEach(canvasId => applyVisible(chartsCreated[canvasId]));
-    Object.keys(mbChartsCreated).forEach(canvasId => applyVisible(mbChartsCreated[canvasId]));
+    Object.values(mbBrowsers).forEach(b => Object.values(b.charts).forEach(applyVisible));
     applyVisible(modalState.chartObj);
   }}
 
@@ -4009,17 +4055,19 @@ def generate_dashboard(
   }}
 
   // ── Fullscreen Chart Modal (Prev/Next + Arrow Keys) ──
-  const modalState = {{ tabKey: null, ticker: null, chartObj: null, isMB: false, mbKey: null }};
+  const modalState = {{ tabKey: null, ticker: null, chartObj: null, isMB: false, mbKey: null, mbBrowser: 'modelbook' }};
 
-  // ── Month-by-Month Model Book Browser (2020-Present, Lazy JS Chunks) ──
+  // ── Shared Month-by-Month Browser Engine (Model Book + TL Monthly, Lazy JS Chunks) ──
   const MB_META = {model_book_json};
   const MB_YEARS = {model_book_years_json};
   const mbChartChunks = {{}};
   const mbChunkPromises = {{}};
-  let mbChartsCreated = {{}};
-  let mbInitialized = false;
-  let mbFilteredList = [];
-  let mbState = {{
+  const _makeMBState = (rows, showTlCols) => ({{
+    rows,
+    showTlCols,
+    charts: {{}},
+    initialized: false,
+    filtered: [],
     year: MB_YEARS.length ? String(MB_YEARS[0]) : 'ALL',
     month: 'ALL',
     type: 'ALL',
@@ -4028,6 +4076,10 @@ def generate_dashboard(
     sort: 'date-desc',
     view: 'table',
     gridLimit: 90,
+  }});
+  const mbBrowsers = {{
+    modelbook: _makeMBState(MB_META, false),
+    tlmonthly: _makeMBState(MB_META.filter(r => r.type === '10R' || r.type === '50R'), true),
   }};
 
   window.__registerMBYear = function(yr, data) {{
@@ -4049,74 +4101,83 @@ def generate_dashboard(
     return mbChunkPromises[y];
   }}
 
-  function mbDefaultMonthForYear(yr) {{
+  function mbDefaultMonthForYear(b, yr) {{
     if (yr === 'ALL') return 'ALL';
-    const months = [...new Set(MB_META.filter(r => String(r.year) === String(yr)).map(r => r.month))].sort().reverse();
+    const months = [...new Set(b.rows.filter(r => String(r.year) === String(yr)).map(r => r.month))].sort().reverse();
     return (months.length && String(yr) === String(MB_YEARS[0])) ? months[0] : 'ALL';
   }}
 
-  function initModelBookTab() {{
-    if (!mbInitialized) {{
-      mbInitialized = true;
-      mbState.year = MB_YEARS.length ? String(MB_YEARS[0]) : 'ALL';
-      mbState.month = mbDefaultMonthForYear(mbState.year);
-      if (mbState.year !== 'ALL') ensureMBYearLoaded(mbState.year);
+  function initMBBrowser(bKey) {{
+    const b = mbBrowsers[bKey];
+    if (!b) return;
+    if (!b.initialized) {{
+      b.initialized = true;
+      b.year = MB_YEARS.length ? String(MB_YEARS[0]) : 'ALL';
+      b.month = mbDefaultMonthForYear(b, b.year);
+      if (b.year !== 'ALL') ensureMBYearLoaded(b.year);
     }}
-    mbRender();
+    mbRender(bKey);
   }}
 
-  function mbSetYear(yr) {{
-    mbState.year = String(yr);
-    mbState.month = mbDefaultMonthForYear(mbState.year);
-    mbState.ind = 'ALL';
-    mbState.gridLimit = 90;
-    if (mbState.year !== 'ALL') ensureMBYearLoaded(mbState.year);
-    mbRender();
+  function mbSetYear(yr, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.year = String(yr);
+    b.month = mbDefaultMonthForYear(b, b.year);
+    b.ind = 'ALL';
+    b.gridLimit = 90;
+    if (b.year !== 'ALL') ensureMBYearLoaded(b.year);
+    mbRender(bKey);
   }}
 
-  function mbSetMonth(mo) {{
-    mbState.month = mo;
-    mbState.ind = 'ALL';
-    mbState.gridLimit = 90;
-    mbRender();
+  function mbSetMonth(mo, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.month = mo;
+    b.ind = 'ALL';
+    b.gridLimit = 90;
+    mbRender(bKey);
   }}
 
-  function mbSetType(val) {{
-    mbState.type = val;
-    mbState.gridLimit = 90;
-    mbRender();
+  function mbSetType(val, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.type = val;
+    b.gridLimit = 90;
+    mbRender(bKey);
   }}
 
-  function mbSetMinFT(val) {{
-    mbState.minFT = parseFloat(val);
-    mbState.gridLimit = 90;
-    mbRender();
+  function mbSetMinFT(val, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.minFT = parseFloat(val);
+    b.gridLimit = 90;
+    mbRender(bKey);
   }}
 
-  function mbSetSort(val) {{
-    mbState.sort = val;
-    mbRender();
+  function mbSetSort(val, bKey = 'modelbook') {{
+    mbBrowsers[bKey].sort = val;
+    mbRender(bKey);
   }}
 
-  function mbSetInd(ind) {{
-    mbState.ind = ind;
-    mbState.gridLimit = 90;
-    mbRender();
+  function mbSetInd(ind, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.ind = ind;
+    b.gridLimit = 90;
+    mbRender(bKey);
   }}
 
-  function mbLoadMoreCards() {{
-    mbState.gridLimit += 90;
-    mbRenderGrid(mbFilteredList);
+  function mbLoadMoreCards(bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.gridLimit += 90;
+    mbRenderGrid(b.filtered, bKey);
   }}
 
-  function switchMBView(mode) {{
-    mbState.view = mode;
-    const tblWrap = document.getElementById('view-table-modelbook');
-    const gridWrap = document.getElementById('view-grid-modelbook');
-    const btnTable = document.getElementById('btn-view-modelbook-table');
-    const btnGrid = document.getElementById('btn-view-modelbook-grid');
-    const colSwitch = document.getElementById('col-switch-modelbook');
-    const moreWrap = document.getElementById('mb-grid-more-wrap');
+  function switchMBView(mode, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    b.view = mode;
+    const tblWrap = document.getElementById(`view-table-${{bKey}}`);
+    const gridWrap = document.getElementById(`view-grid-${{bKey}}`);
+    const btnTable = document.getElementById(`btn-view-${{bKey}}-table`);
+    const btnGrid = document.getElementById(`btn-view-${{bKey}}-grid`);
+    const colSwitch = document.getElementById(`col-switch-${{bKey}}`);
+    const moreWrap = document.getElementById(`${{bKey}}-grid-more-wrap`);
     if (mode === 'grid') {{
       if (tblWrap) tblWrap.style.display = 'none';
       if (gridWrap) {{
@@ -4127,7 +4188,7 @@ def generate_dashboard(
       btnTable?.classList.remove('active');
       btnGrid?.classList.add('active');
       if (colSwitch) colSwitch.style.display = 'inline-flex';
-      mbRenderGrid(mbFilteredList);
+      mbRenderGrid(b.filtered, bKey);
     }} else {{
       if (tblWrap) tblWrap.style.display = 'block';
       if (gridWrap) gridWrap.style.display = 'none';
@@ -4138,64 +4199,66 @@ def generate_dashboard(
     }}
   }}
 
-  function mbGetFiltered() {{
-    const q = (document.getElementById('search-modelbook')?.value || '').trim().toLowerCase();
-    const list = MB_META.filter(r => {{
-      if (mbState.year !== 'ALL' && String(r.year) !== mbState.year) return false;
-      if (mbState.month !== 'ALL' && r.month !== mbState.month) return false;
-      if (mbState.type !== 'ALL' && r.type !== mbState.type) return false;
-      if (r.ft < mbState.minFT) return false;
-      if (mbState.ind !== 'ALL' && r.ind !== mbState.ind) return false;
+  function mbGetFiltered(bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    const q = (document.getElementById(`search-${{bKey}}`)?.value || '').trim().toLowerCase();
+    const list = b.rows.filter(r => {{
+      if (b.year !== 'ALL' && String(r.year) !== b.year) return false;
+      if (b.month !== 'ALL' && r.month !== b.month) return false;
+      if (b.type !== 'ALL' && r.type !== b.type) return false;
+      if (r.ft < b.minFT) return false;
+      if (b.ind !== 'ALL' && r.ind !== b.ind) return false;
       if (q && !r.sym.toLowerCase().includes(q) && !(r.ind || '').toLowerCase().includes(q)) return false;
       return true;
     }});
-    list.sort((a, b) => {{
-      if (mbState.sort === 'ft-desc') return b.ft - a.ft || b.score - a.score;
-      if (mbState.sort === 'now-desc') return b.retNow - a.retNow || b.ft - a.ft;
-      if (mbState.sort === 'prior-desc') return b.prior - a.prior || b.ft - a.ft;
-      if (mbState.sort === 'rvol-desc') return b.rvol - a.rvol || b.ft - a.ft;
-      if (mbState.sort === 'score-desc') return b.score - a.score || b.ft - a.ft;
-      return b.date.localeCompare(a.date) || b.ft - a.ft;
+    list.sort((a, bRow) => {{
+      if (b.sort === 'ft-desc') return bRow.ft - a.ft || bRow.score - a.score;
+      if (b.sort === 'now-desc') return bRow.retNow - a.retNow || bRow.ft - a.ft;
+      if (b.sort === 'prior-desc') return bRow.prior - a.prior || bRow.ft - a.ft;
+      if (b.sort === 'rvol-desc') return bRow.rvol - a.rvol || bRow.ft - a.ft;
+      if (b.sort === 'score-desc') return bRow.score - a.score || bRow.ft - a.ft;
+      return bRow.date.localeCompare(a.date) || bRow.ft - a.ft;
     }});
     return list;
   }}
 
-  function mbRenderChips() {{
-    const yrEl = document.getElementById('mb-year-chips');
-    const moEl = document.getElementById('mb-month-chips');
-    const indEl = document.getElementById('chips-modelbook');
+  function mbRenderChips(bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    const yrEl = document.getElementById(`${{bKey}}-year-chips`);
+    const moEl = document.getElementById(`${{bKey}}-month-chips`);
+    const indEl = document.getElementById(`chips-${{bKey}}`);
     if (!yrEl || !moEl || !indEl) return;
 
     const yrCounts = {{}};
-    MB_META.forEach(r => {{ yrCounts[r.year] = (yrCounts[r.year] || 0) + 1; }});
-    let yrHtml = `<button class="ind-chip ${{mbState.year === 'ALL' ? 'active' : ''}}" onclick="mbSetYear('ALL')">All Years <span class="mono">${{MB_META.length}}</span></button>`;
+    b.rows.forEach(r => {{ yrCounts[r.year] = (yrCounts[r.year] || 0) + 1; }});
+    let yrHtml = `<button class="ind-chip ${{b.year === 'ALL' ? 'active' : ''}}" onclick="mbSetYear('ALL', '${{bKey}}')">All Years <span class="mono">${{b.rows.length}}</span></button>`;
     MB_YEARS.forEach(y => {{
-      yrHtml += `<button class="ind-chip ${{mbState.year === String(y) ? 'active' : ''}}" onclick="mbSetYear('${{y}}')">${{y}} <span class="mono">${{yrCounts[y] || 0}}</span></button>`;
+      yrHtml += `<button class="ind-chip ${{b.year === String(y) ? 'active' : ''}}" onclick="mbSetYear('${{y}}', '${{bKey}}')">${{y}} <span class="mono">${{yrCounts[y] || 0}}</span></button>`;
     }});
     yrEl.innerHTML = yrHtml;
 
-    const baseYearRows = MB_META.filter(r => mbState.year === 'ALL' || String(r.year) === mbState.year);
+    const baseYearRows = b.rows.filter(r => b.year === 'ALL' || String(r.year) === b.year);
     const moCounts = {{}};
     baseYearRows.forEach(r => {{ moCounts[r.month] = (moCounts[r.month] || 0) + 1; }});
     const months = Object.keys(moCounts).sort().reverse();
-    let moHtml = `<button class="ind-chip ${{mbState.month === 'ALL' ? 'active' : ''}}" onclick="mbSetMonth('ALL')">All Months <span class="mono">${{baseYearRows.length}}</span></button>`;
-    if (mbState.year !== 'ALL') {{
+    let moHtml = `<button class="ind-chip ${{b.month === 'ALL' ? 'active' : ''}}" onclick="mbSetMonth('ALL', '${{bKey}}')">All Months <span class="mono">${{baseYearRows.length}}</span></button>`;
+    if (b.year !== 'ALL') {{
       months.forEach(m => {{
-        moHtml += `<button class="ind-chip ${{mbState.month === m ? 'active' : ''}}" onclick="mbSetMonth('${{m}}')">${{m}} <span class="mono">${{moCounts[m]}}</span></button>`;
+        moHtml += `<button class="ind-chip ${{b.month === m ? 'active' : ''}}" onclick="mbSetMonth('${{m}}', '${{bKey}}')">${{m}} <span class="mono">${{moCounts[m]}}</span></button>`;
       }});
     }}
     moEl.innerHTML = moHtml;
 
-    const baseMoRows = baseYearRows.filter(r => (mbState.month === 'ALL' || r.month === mbState.month) && (mbState.type === 'ALL' || r.type === mbState.type) && r.ft >= mbState.minFT);
+    const baseMoRows = baseYearRows.filter(r => (b.month === 'ALL' || r.month === b.month) && (b.type === 'ALL' || r.type === b.type) && r.ft >= b.minFT);
     const indCounts = {{}};
     baseMoRows.forEach(r => {{
       if (r.ind && r.ind !== 'Unknown' && r.ind !== '—') indCounts[r.ind] = (indCounts[r.ind] || 0) + 1;
     }});
-    const topInds = Object.entries(indCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    let indHtml = `<button class="ind-chip ${{mbState.ind === 'ALL' ? 'active' : ''}}" onclick="mbSetInd('ALL')">All Industries <span class="mono">${{baseMoRows.length}}</span></button>`;
+    const topInds = Object.entries(indCounts).sort((x, y) => y[1] - x[1]).slice(0, 10);
+    let indHtml = `<button class="ind-chip ${{b.ind === 'ALL' ? 'active' : ''}}" onclick="mbSetInd('ALL', '${{bKey}}')">All Industries <span class="mono">${{baseMoRows.length}}</span></button>`;
     topInds.forEach(([ind, cnt]) => {{
       const safe = ind.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
-      indHtml += `<button class="ind-chip ${{mbState.ind === ind ? 'active' : ''}}" onclick="mbSetInd('${{safe}}')">${{ind}} <span class="mono">${{cnt}}</span></button>`;
+      indHtml += `<button class="ind-chip ${{b.ind === ind ? 'active' : ''}}" onclick="mbSetInd('${{safe}}', '${{bKey}}')">${{ind}} <span class="mono">${{cnt}}</span></button>`;
     }});
     indEl.innerHTML = indHtml;
   }}
@@ -4208,14 +4271,15 @@ def generate_dashboard(
     return '#ef5350';
   }}
 
-  function mbRender() {{
-    mbRenderChips();
-    const list = mbGetFiltered();
-    mbFilteredList = list;
-    const badge = document.getElementById('count-badge-modelbook');
-    if (badge) badge.textContent = (list.length === MB_META.length) ? `${{MB_META.length}}` : `${{list.length}} / ${{MB_META.length}}`;
+  function mbRender(bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    mbRenderChips(bKey);
+    const list = mbGetFiltered(bKey);
+    b.filtered = list;
+    const badge = document.getElementById(`count-badge-${{bKey}}`);
+    if (badge) badge.textContent = (list.length === b.rows.length) ? `${{b.rows.length}}` : `${{list.length}} / ${{b.rows.length}}`;
 
-    const tbody = document.getElementById('mb-table-body');
+    const tbody = document.getElementById(`${{bKey}}-table-body`);
     if (tbody) {{
       const rowsToShow = list.slice(0, 300);
       tbody.innerHTML = rowsToShow.map((r, i) => {{
@@ -4227,6 +4291,9 @@ def generate_dashboard(
         const rsTxt = r.rsLive >= 0 ? `<span class="rs-cell">${{r.rsLive}}</span>` : '<span style="color:var(--text-muted)">—</span>';
         const ftTxt = r.barsSince < 5 ? `<span style="color:var(--cyan);">New (${{r.barsSince}}d)</span>` : `<span style="color:${{mbPctColor(r.ft)}};font-weight:600;">+${{r.ft.toFixed(1)}}%</span> <span style="color:var(--text-muted);font-size:11px;">(${{r.ftDays}}d)</span>`;
         const nowSign = r.retNow >= 0 ? '+' : '';
+        const tlCol = b.showTlCols ? `<td class="mono" style="font-size:11px;color:var(--text-muted);">${{r.tlDesc || '—'}}</td>` : '';
+        const vs52Val = (r.vs52h !== undefined && r.vs52h !== null) ? `${{r.vs52h.toFixed(1)}}%` : '—';
+        const vs52Col = b.showTlCols ? `<td class="mono" style="color:${{mbPctColor(r.vs52h || 0)}};">${{vs52Val}}</td>` : '';
         return `<tr>
           <td class="rank-cell">${{i + 1}}</td>
           <td class="sticky-col">
@@ -4237,22 +4304,24 @@ def generate_dashboard(
           </td>
           <td>${{tagBadge}}</td>
           <td class="mono">${{r.date}}</td>
+          ${{tlCol}}
           <td class="industry-cell">${{r.ind}}</td>
           <td>₹${{Number(r.close).toLocaleString('en-IN', {{maximumFractionDigits: 1}})}}</td>
           <td style="color:#00e676;font-weight:600;">+${{r.gain.toFixed(1)}}%</td>
           <td class="mono" style="color:#ffee58;">${{r.rvol.toFixed(1)}}x</td>
           <td style="color:#00e676;">+${{r.prior.toFixed(0)}}%</td>
           <td>${{r.baseDays}}d (<span style="color:#ffcdd2;">-${{r.dd.toFixed(1)}}%</span>)</td>
+          ${{vs52Col}}
           <td>${{ftTxt}}</td>
           <td style="color:${{mbPctColor(r.retNow)}};font-weight:600;">${{nowSign}}${{r.retNow.toFixed(1)}}%</td>
           <td>${{rsTxt}}</td>
-          <td><button class="icon-action-btn" onclick="openMBModal('${{r.key}}')" title="Open chart">📊</button></td>
+          <td><button class="icon-action-btn" onclick="openMBModal('${{r.key}}', '${{bKey}}')" title="Open chart">📊</button></td>
         </tr>`;
       }}).join('');
     }}
 
-    if (mbState.view === 'grid') {{
-      mbRenderGrid(list);
+    if (b.view === 'grid') {{
+      mbRenderGrid(list, bKey);
     }}
   }}
 
@@ -4298,20 +4367,22 @@ def generate_dashboard(
     return {{ chart, bars: raw, candleSeries: cs, volumeSeries: vs, ema10, ema20, sma50, sma200 }};
   }}
 
-  function mbRenderGrid(list) {{
-    const gridWrap = document.getElementById('view-grid-modelbook');
-    const moreWrap = document.getElementById('mb-grid-more-wrap');
+  function mbRenderGrid(list, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey];
+    const gridWrap = document.getElementById(`view-grid-${{bKey}}`);
+    const moreWrap = document.getElementById(`${{bKey}}-grid-more-wrap`);
     if (!gridWrap) return;
-    Object.values(mbChartsCreated).forEach(c => {{ try {{ c.chart.remove(); }} catch (e) {{}} }});
-    mbChartsCreated = {{}};
+    Object.values(b.charts).forEach(c => {{ try {{ c.chart.remove(); }} catch (e) {{}} }});
+    b.charts = {{}};
 
-    const slice = list.slice(0, mbState.gridLimit);
+    const slice = list.slice(0, b.gridLimit);
     if (moreWrap) moreWrap.style.display = list.length > slice.length ? 'block' : 'none';
 
     gridWrap.innerHTML = slice.map(r => {{
       const tagColor = r.type === '10R' ? '#ff9100' : (r.type === '50R' ? '#38bdf8' : '#00e676');
       const nowSign = r.retNow >= 0 ? '+' : '';
-      return `<div class="chart-card" data-mb-key="${{r.key}}" data-mb-year="${{r.year}}">
+      const tlSpan = r.tlDesc ? ` · ${{r.tlDesc}}` : '';
+      return `<div class="chart-card" data-mb-key="${{r.key}}" data-mb-year="${{r.year}}" data-mb-browser="${{bKey}}">
         <div class="chart-card-header">
           <div class="chart-card-top">
             <div class="chart-card-title">
@@ -4323,12 +4394,12 @@ def generate_dashboard(
             </div>
             <div class="card-header-actions">
               <a class="icon-action-btn" href="https://www.tradingview.com/chart/?symbol=NSE:${{r.sym}}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="TradingView">↗</a>
-              <button class="icon-action-btn" onclick="event.stopPropagation(); openMBModal('${{r.key}}')" title="Expand chart">⤢</button>
+              <button class="icon-action-btn" onclick="event.stopPropagation(); openMBModal('${{r.key}}', '${{bKey}}')" title="Expand chart">⤢</button>
             </div>
           </div>
-          <div class="chart-card-meta"><span>₹${{r.close}} (+${{r.gain}}%)</span><span>Prior +${{r.prior}}% · DD -${{r.dd}}%</span><span>FT <strong style="color:${{mbPctColor(r.ft)}};">+${{r.ft}}%</strong> · Now <strong style="color:${{mbPctColor(r.retNow)}};">${{nowSign}}${{r.retNow}}%</strong></span></div>
+          <div class="chart-card-meta"><span>₹${{r.close}} (+${{r.gain}}%${{tlSpan}})</span><span>Prior +${{r.prior}}% · DD -${{r.dd}}%</span><span>FT <strong style="color:${{mbPctColor(r.ft)}};">+${{r.ft}}%</strong> · Now <strong style="color:${{mbPctColor(r.retNow)}};">${{nowSign}}${{r.retNow}}%</strong></span></div>
         </div>
-        <div class="chart-card-canvas" id="mb-chart-${{r.key}}"></div>
+        <div class="chart-card-canvas" id="mb-chart-${{bKey}}-${{r.key}}"></div>
       </div>`;
     }}).join('');
 
@@ -4336,11 +4407,11 @@ def generate_dashboard(
     Promise.all(yearsNeeded.map(ensureMBYearLoaded)).then(() => {{
       const targetH = currentGridCols === 2 ? 340 : 265;
       const mountOne = (el) => {{
-        if (!el || mbChartsCreated[el.id]) return;
+        if (!el || b.charts[el.id]) return;
         const card = el.closest('.chart-card');
         if (!card) return;
         const obj = mountMBChart(el, card.dataset.mbKey, card.dataset.mbYear, targetH);
-        if (obj) mbChartsCreated[el.id] = obj;
+        if (obj) b.charts[el.id] = obj;
       }};
       if (typeof IntersectionObserver !== 'undefined') {{
         const obs = new IntersectionObserver((entries) => {{
@@ -4357,8 +4428,9 @@ def generate_dashboard(
     }});
   }}
 
-  function openMBModal(key) {{
-    const r = MB_META.find(x => x.key === key);
+  function openMBModal(key, bKey = 'modelbook') {{
+    const b = mbBrowsers[bKey] || mbBrowsers.modelbook;
+    const r = b.rows.find(x => x.key === key) || MB_META.find(x => x.key === key);
     if (!r) return;
     const modal = document.getElementById('chart-modal');
     const titleEl = document.getElementById('modal-ticker-title');
@@ -4368,12 +4440,14 @@ def generate_dashboard(
 
     modalState.isMB = true;
     modalState.mbKey = key;
-    modalState.tabKey = 'modelbook';
+    modalState.mbBrowser = bKey;
+    modalState.tabKey = bKey;
     modalState.ticker = r.sym;
     const tagColor = r.type === '10R' ? '#ff9100' : (r.type === '50R' ? '#38bdf8' : '#00e676');
     const nowSign = r.retNow >= 0 ? '+' : '';
+    const tlTxt = r.tlDesc ? ` · ${{r.tlDesc}}` : '';
     titleEl.innerHTML = `<span class="mono" style="font-size:16px;font-weight:700;">${{r.sym}}</span>` +
-      `<span class="chart-card-rs" style="color:${{tagColor}};">${{r.type}} · ${{r.date}}</span>` +
+      `<span class="chart-card-rs" style="color:${{tagColor}};">${{r.type}} · ${{r.date}}${{tlTxt}}</span>` +
       `<span class="chart-card-meta"><span>₹${{r.close}} (+${{r.gain}}%, ${{r.rvol}}x)</span><span>Prior +${{r.prior}}% · Base ${{r.baseDays}}d (-${{r.dd}}%)</span><span>FT <strong style="color:${{mbPctColor(r.ft)}};">+${{r.ft}}%</strong> · Now <strong style="color:${{mbPctColor(r.retNow)}};">${{nowSign}}${{r.retNow}}%</strong></span></span>`;
     if (tvLink) {{
       tvLink.style.display = 'inline-flex';
@@ -4393,20 +4467,21 @@ def generate_dashboard(
     }});
   }}
 
-  function copyMBTickers(btn, byMonth) {{
-    if (!mbFilteredList.length) return;
+  function copyMBTickers(btn, byMonth, bKey = 'modelbook') {{
+    const list = mbBrowsers[bKey]?.filtered || [];
+    if (!list.length) return;
     let text = '';
     if (!byMonth) {{
       const seen = new Set();
       const syms = [];
-      mbFilteredList.forEach(r => {{
+      list.forEach(r => {{
         const tv = 'NSE:' + r.sym.replace(/[&-]/g, '_');
         if (!seen.has(tv)) {{ seen.add(tv); syms.push(tv); }}
       }});
       text = syms.join(',');
     }} else {{
       const groups = {{}};
-      mbFilteredList.forEach(r => {{
+      list.forEach(r => {{
         const tv = 'NSE:' + r.sym.replace(/[&-]/g, '_');
         (groups[r.month] = groups[r.month] || []).push(tv);
       }});
@@ -4421,12 +4496,10 @@ def generate_dashboard(
     navigator.clipboard.writeText(text).then(() => {{
       const orig = btn.innerHTML;
       btn.style.color = 'var(--accent)';
-      btn.textContent = `Copied ${{mbFilteredList.length}}!`;
+      btn.textContent = `Copied ${{list.length}}!`;
       setTimeout(() => {{ btn.innerHTML = orig; btn.style.color = ''; }}, 1600);
     }});
   }}
-
-  const modalStateOldUnused = null;
 
   function getVisibleTabTickers(tabKey) {{
     const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
@@ -4490,10 +4563,14 @@ def generate_dashboard(
   }}
 
   function stepChartModal(delta) {{
-    if (modalState.isMB && modalState.mbKey && mbFilteredList.length) {{
-      const idx = mbFilteredList.findIndex(x => x.key === modalState.mbKey);
-      const nextIdx = idx < 0 ? 0 : (idx + delta + mbFilteredList.length) % mbFilteredList.length;
-      openMBModal(mbFilteredList[nextIdx].key);
+    if (modalState.isMB && modalState.mbKey) {{
+      const bKey = modalState.mbBrowser || 'modelbook';
+      const list = mbBrowsers[bKey]?.filtered || [];
+      if (list.length) {{
+        const idx = list.findIndex(x => x.key === modalState.mbKey);
+        const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+        openMBModal(list[nextIdx].key, bKey);
+      }}
       return;
     }}
     if (!modalState.tabKey || !modalState.ticker) return;
@@ -4517,9 +4594,10 @@ def generate_dashboard(
     const card = hdr.closest('.chart-card');
     const grid = card?.closest('.chart-grid');
     if (!card || !grid || !grid.id) return;
-    if (grid.id === 'view-grid-modelbook') {{
+    if (grid.id === 'view-grid-modelbook' || grid.id === 'view-grid-tlmonthly') {{
       const mbKey = card.getAttribute('data-mb-key');
-      if (mbKey) openMBModal(mbKey);
+      const bKey = card.getAttribute('data-mb-browser') || grid.id.replace('view-grid-', '');
+      if (mbKey) openMBModal(mbKey, bKey);
       return;
     }}
     const tabKey = grid.id.replace('view-grid-', '');
