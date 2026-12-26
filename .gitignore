@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .DS_Store
 output/ModelBook_50_Reclaim_*.html
+output/data/

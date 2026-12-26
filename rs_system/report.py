@@ -204,6 +204,8 @@ def generate_dashboard(
     power_base_df: pd.DataFrame = None,
     reclaimed_50_sma_df: pd.DataFrame = None,
     rs_above_200ma_df: pd.DataFrame = None,
+    model_book_meta: list = None,
+    model_book_years: list = None,
     prices: dict = None,
     index_ohlcv: dict = None,
     output_dir: str = None,
@@ -1074,6 +1076,12 @@ def generate_dashboard(
     total_industries = len(industry_rs)
     stocks_above_80 = len(stock_rs[stock_rs['RS_Percentile'] >= 80]) if 'RS_Percentile' in stock_rs.columns else 0
     leader_count = len(leaders)
+    model_book_list = model_book_meta or []
+    model_book_count = len(model_book_list)
+    model_book_json = json.dumps(model_book_list, separators=(',', ':'))
+    model_book_years_json = json.dumps(
+        model_book_years or sorted({int(r['year']) for r in model_book_list}, reverse=True)
+    )
 
     # ── Generate HTML ──
     html = f"""<!DOCTYPE html>
@@ -1942,6 +1950,7 @@ def generate_dashboard(
       <button class="tab-btn" data-tab="basing" onclick="showTab('basing', this)">Basing Setups <span class="tab-count">{basing_count}</span></button>
       <button class="tab-btn" data-tab="launchpad" onclick="showTab('launchpad', this)">Launch Pads <span class="tab-count">{launch_pad_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="reclaim50" onclick="showTab('reclaim50', this)">50 SMA Reclaim <span class="tab-count">{reclaimed_50_sma_count}</span></button>
+      <button class="tab-btn tab-cyan" data-tab="modelbook" onclick="showTab('modelbook', this)">Model Book <span class="tab-count">{model_book_count}</span></button>
       <button class="tab-btn tab-cyan" data-tab="rs200" onclick="showTab('rs200', this)">Awakening Movers <span class="tab-count">{rs200_count}</span></button>
       <button class="tab-btn" data-tab="reclaim10" onclick="showTab('reclaim10', this)">10 SMA Reclaim <span class="tab-count">{reclaimed_10_sma_count}</span></button>
       <button class="tab-btn" data-tab="iporeclaim10" onclick="showTab('iporeclaim10', this)">IPO 10 SMA <span class="tab-count">{ipo_reclaimed_10_sma_count}</span></button>
@@ -2737,6 +2746,101 @@ def generate_dashboard(
     </div>
   </div>
 
+  <!-- Tab: Model Book (Month-by-Month 2020-Present Breakouts) -->
+  <div id="tab-modelbook" class="tab-panel">
+    <div class="section">
+      <div class="panel-header-card">
+        <div class="title-band">
+          <div class="title-band-left">
+            <span class="section-num" style="color:var(--cyan); background:rgba(56,189,248,0.14);">MB</span>
+            <span class="section-title">Stage-2 Model Book Breakouts (Month-by-Month · All Cached Years)</span>
+            <span class="count-pill" id="count-badge-modelbook">{model_book_count}</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="copy-all-btn" onclick="copyMBTickers(this, false)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              Copy Filtered
+            </button>
+            <button class="copy-all-btn" onclick="copyMBTickers(this, true)" title="Copy TradingView sections grouped by month">
+              Copy Month Tags
+            </button>
+          </div>
+        </div>
+        <div class="toolbar-band">
+          <div class="toolbar-controls">
+            <div class="view-switch" role="group" aria-label="Model Book display mode">
+              <button class="view-switch-btn active" onclick="switchMBView('table')" id="btn-view-modelbook-table">≡ Table</button>
+              <button class="view-switch-btn" onclick="switchMBView('grid')" id="btn-view-modelbook-grid">⊞ Chart Grid</button>
+            </div>
+            <div class="view-switch col-switch" id="col-switch-modelbook" style="display:none;" role="group" aria-label="Model Book grid columns">
+              <button class="view-switch-btn" onclick="updateGlobalCols(2)" id="btn-col-2-modelbook">2 Col</button>
+              <button class="view-switch-btn active" onclick="updateGlobalCols(3)" id="btn-col-3-modelbook">3 Col</button>
+            </div>
+            <select id="mb-type-filter" class="ctrl-select" onchange="mbSetType(this.value)" aria-label="Breakout pattern">
+              <option value="ALL">All Setups (50R + Base BO)</option>
+              <option value="50R">50 SMA Reclaim (50R)</option>
+              <option value="BO">Base Breakout (BO)</option>
+            </select>
+            <select id="mb-ft-filter" class="ctrl-select" onchange="mbSetMinFT(this.value)" aria-label="Minimum follow-through">
+              <option value="-999">FT: All Moves</option>
+              <option value="15">FT: +15%+</option>
+              <option value="30">FT: +30%+ (Textbook)</option>
+              <option value="50">FT: +50%+ (Super)</option>
+            </select>
+            <select id="grid-ma-filter-modelbook" class="ctrl-select" onchange="updateGlobalMA(this.value)" aria-label="Moving averages">
+              <option value="10-50">MAs: 10 EMA + 50 SMA</option>
+              <option value="10-20-50">MAs: 10 + 20 + 50</option>
+              <option value="all">MAs: All (10, 20, 50, 200)</option>
+              <option value="none">MAs: Candles Only</option>
+            </select>
+            <select id="mb-sort-filter" class="ctrl-select" onchange="mbSetSort(this.value)" aria-label="Sort Model Book">
+              <option value="date-desc">Sort: Breakout Date (Newest)</option>
+              <option value="ft-desc">Sort: Max Follow-Through %</option>
+              <option value="now-desc">Sort: Return To Date %</option>
+              <option value="prior-desc">Sort: Prior Run %</option>
+              <option value="rvol-desc">Sort: Breakout RVOL</option>
+              <option value="score-desc">Sort: Model Book Score</option>
+            </select>
+          </div>
+          <div class="toolbar-search">
+            <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+            <input type="search" id="search-modelbook" class="ctrl-search" placeholder="Search ticker or industry..." oninput="mbRender()" aria-label="Search Model Book stocks" />
+          </div>
+        </div>
+        <div class="chips-band" id="mb-year-chips"></div>
+        <div class="chips-band" id="mb-month-chips"></div>
+        <div class="chips-band" id="chips-modelbook"></div>
+      </div>
+      <div class="table-wrap" id="view-table-modelbook">
+        <table id="table-modelbook" class="sticky-first-two">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ticker</th>
+              <th>Setup</th>
+              <th>Breakout</th>
+              <th>Industry</th>
+              <th>Close</th>
+              <th>Day %</th>
+              <th>RVOL</th>
+              <th>Prior Run</th>
+              <th>Base (Days / DD)</th>
+              <th>Max FT (90d)</th>
+              <th>To Date</th>
+              <th>Live RS</th>
+              <th>Chart</th>
+            </tr>
+          </thead>
+          <tbody id="mb-table-body"></tbody>
+        </table>
+      </div>
+      <div class="chart-grid cols-3" id="view-grid-modelbook" style="display:none;"></div>
+      <div id="mb-grid-more-wrap" style="display:none; text-align:center; padding:16px 0;">
+        <button class="copy-all-btn" onclick="mbLoadMoreCards()">Show More Charts</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <!-- Fullscreen Chart Inspector Modal -->
@@ -2868,6 +2972,10 @@ def generate_dashboard(
       targetBtn.scrollIntoView({{ behavior: 'smooth', block: 'nearest', inline: 'center' }});
     }}
     try {{ localStorage.setItem('rs_active_tab', name); }} catch (e) {{}}
+    if (name === 'modelbook') {{
+      initModelBookTab();
+      return;
+    }}
     if (typeof allGridTabs !== 'undefined' && allGridTabs.includes(name)) {{
       const gridWrap = document.getElementById(`view-grid-${{name}}`);
       if (gridWrap && gridWrap.style.display === 'grid') {{
@@ -3463,6 +3571,17 @@ def generate_dashboard(
         b3.classList.toggle('active', cols !== 2);
       }}
     }});
+    const mbGrid = document.getElementById('view-grid-modelbook');
+    if (mbGrid) {{
+      mbGrid.classList.toggle('cols-2', cols === 2);
+      mbGrid.classList.toggle('cols-3', cols !== 2);
+      const mb2 = document.getElementById('btn-col-2-modelbook');
+      const mb3 = document.getElementById('btn-col-3-modelbook');
+      if (mb2 && mb3) {{
+        mb2.classList.toggle('active', cols === 2);
+        mb3.classList.toggle('active', cols !== 2);
+      }}
+    }}
 
     setTimeout(() => {{
       Object.keys(chartsCreated).forEach(canvasId => {{
@@ -3504,21 +3623,19 @@ def generate_dashboard(
       const sel = document.getElementById(`grid-ma-filter-${{k}}`);
       if (sel) sel.value = val;
     }});
+    const mbMaSel = document.getElementById('grid-ma-filter-modelbook');
+    if (mbMaSel) mbMaSel.value = val;
 
-    Object.keys(chartsCreated).forEach(canvasId => {{
-      const cObj = chartsCreated[canvasId];
+    const applyVisible = (cObj) => {{
       if (!cObj) return;
       cObj.ema10.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
       cObj.ema20.applyOptions({{ visible: (val === '10-20-50' || val === 'all') }});
       cObj.sma50.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
       cObj.sma200.applyOptions({{ visible: (val === 'all') }});
-    }});
-    if (modalState.chartObj) {{
-      modalState.chartObj.ema10.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
-      modalState.chartObj.ema20.applyOptions({{ visible: (val === '10-20-50' || val === 'all') }});
-      modalState.chartObj.sma50.applyOptions({{ visible: (val === '10-50' || val === '10-20-50' || val === 'all') }});
-      modalState.chartObj.sma200.applyOptions({{ visible: (val === 'all') }});
-    }}
+    }};
+    Object.keys(chartsCreated).forEach(canvasId => applyVisible(chartsCreated[canvasId]));
+    Object.keys(mbChartsCreated).forEach(canvasId => applyVisible(mbChartsCreated[canvasId]));
+    applyVisible(modalState.chartObj);
   }}
 
   function updateGlobalBars(val) {{
@@ -3765,7 +3882,422 @@ def generate_dashboard(
   }}
 
   // ── Fullscreen Chart Modal (Prev/Next + Arrow Keys) ──
-  const modalState = {{ tabKey: null, ticker: null, chartObj: null }};
+  const modalState = {{ tabKey: null, ticker: null, chartObj: null, isMB: false, mbKey: null }};
+
+  // ── Month-by-Month Model Book Browser (2020-Present, Lazy JS Chunks) ──
+  const MB_META = {model_book_json};
+  const MB_YEARS = {model_book_years_json};
+  const mbChartChunks = {{}};
+  const mbChunkPromises = {{}};
+  let mbChartsCreated = {{}};
+  let mbInitialized = false;
+  let mbFilteredList = [];
+  let mbState = {{
+    year: MB_YEARS.length ? String(MB_YEARS[0]) : 'ALL',
+    month: 'ALL',
+    type: 'ALL',
+    minFT: -999,
+    ind: 'ALL',
+    sort: 'date-desc',
+    view: 'table',
+    gridLimit: 90,
+  }};
+
+  window.__registerMBYear = function(yr, data) {{
+    mbChartChunks[String(yr)] = data || {{}};
+  }};
+
+  function ensureMBYearLoaded(yr) {{
+    const y = String(yr);
+    if (mbChartChunks[y]) return Promise.resolve(mbChartChunks[y]);
+    if (mbChunkPromises[y]) return mbChunkPromises[y];
+    mbChunkPromises[y] = new Promise((resolve) => {{
+      const s = document.createElement('script');
+      s.src = `data/mb_${{y}}.js`;
+      s.async = true;
+      s.onload = () => resolve(mbChartChunks[y] || {{}});
+      s.onerror = () => resolve({{}});
+      document.head.appendChild(s);
+    }});
+    return mbChunkPromises[y];
+  }}
+
+  function mbDefaultMonthForYear(yr) {{
+    if (yr === 'ALL') return 'ALL';
+    const months = [...new Set(MB_META.filter(r => String(r.year) === String(yr)).map(r => r.month))].sort().reverse();
+    return (months.length && String(yr) === String(MB_YEARS[0])) ? months[0] : 'ALL';
+  }}
+
+  function initModelBookTab() {{
+    if (!mbInitialized) {{
+      mbInitialized = true;
+      mbState.year = MB_YEARS.length ? String(MB_YEARS[0]) : 'ALL';
+      mbState.month = mbDefaultMonthForYear(mbState.year);
+      if (mbState.year !== 'ALL') ensureMBYearLoaded(mbState.year);
+    }}
+    mbRender();
+  }}
+
+  function mbSetYear(yr) {{
+    mbState.year = String(yr);
+    mbState.month = mbDefaultMonthForYear(mbState.year);
+    mbState.ind = 'ALL';
+    mbState.gridLimit = 90;
+    if (mbState.year !== 'ALL') ensureMBYearLoaded(mbState.year);
+    mbRender();
+  }}
+
+  function mbSetMonth(mo) {{
+    mbState.month = mo;
+    mbState.ind = 'ALL';
+    mbState.gridLimit = 90;
+    mbRender();
+  }}
+
+  function mbSetType(val) {{
+    mbState.type = val;
+    mbState.gridLimit = 90;
+    mbRender();
+  }}
+
+  function mbSetMinFT(val) {{
+    mbState.minFT = parseFloat(val);
+    mbState.gridLimit = 90;
+    mbRender();
+  }}
+
+  function mbSetSort(val) {{
+    mbState.sort = val;
+    mbRender();
+  }}
+
+  function mbSetInd(ind) {{
+    mbState.ind = ind;
+    mbState.gridLimit = 90;
+    mbRender();
+  }}
+
+  function mbLoadMoreCards() {{
+    mbState.gridLimit += 90;
+    mbRenderGrid(mbFilteredList);
+  }}
+
+  function switchMBView(mode) {{
+    mbState.view = mode;
+    const tblWrap = document.getElementById('view-table-modelbook');
+    const gridWrap = document.getElementById('view-grid-modelbook');
+    const btnTable = document.getElementById('btn-view-modelbook-table');
+    const btnGrid = document.getElementById('btn-view-modelbook-grid');
+    const colSwitch = document.getElementById('col-switch-modelbook');
+    const moreWrap = document.getElementById('mb-grid-more-wrap');
+    if (mode === 'grid') {{
+      if (tblWrap) tblWrap.style.display = 'none';
+      if (gridWrap) {{
+        gridWrap.style.display = 'grid';
+        gridWrap.classList.toggle('cols-2', currentGridCols === 2);
+        gridWrap.classList.toggle('cols-3', currentGridCols !== 2);
+      }}
+      btnTable?.classList.remove('active');
+      btnGrid?.classList.add('active');
+      if (colSwitch) colSwitch.style.display = 'inline-flex';
+      mbRenderGrid(mbFilteredList);
+    }} else {{
+      if (tblWrap) tblWrap.style.display = 'block';
+      if (gridWrap) gridWrap.style.display = 'none';
+      if (moreWrap) moreWrap.style.display = 'none';
+      btnTable?.classList.add('active');
+      btnGrid?.classList.remove('active');
+      if (colSwitch) colSwitch.style.display = 'none';
+    }}
+  }}
+
+  function mbGetFiltered() {{
+    const q = (document.getElementById('search-modelbook')?.value || '').trim().toLowerCase();
+    const list = MB_META.filter(r => {{
+      if (mbState.year !== 'ALL' && String(r.year) !== mbState.year) return false;
+      if (mbState.month !== 'ALL' && r.month !== mbState.month) return false;
+      if (mbState.type !== 'ALL' && r.type !== mbState.type) return false;
+      if (r.ft < mbState.minFT) return false;
+      if (mbState.ind !== 'ALL' && r.ind !== mbState.ind) return false;
+      if (q && !r.sym.toLowerCase().includes(q) && !(r.ind || '').toLowerCase().includes(q)) return false;
+      return true;
+    }});
+    list.sort((a, b) => {{
+      if (mbState.sort === 'ft-desc') return b.ft - a.ft || b.score - a.score;
+      if (mbState.sort === 'now-desc') return b.retNow - a.retNow || b.ft - a.ft;
+      if (mbState.sort === 'prior-desc') return b.prior - a.prior || b.ft - a.ft;
+      if (mbState.sort === 'rvol-desc') return b.rvol - a.rvol || b.ft - a.ft;
+      if (mbState.sort === 'score-desc') return b.score - a.score || b.ft - a.ft;
+      return b.date.localeCompare(a.date) || b.ft - a.ft;
+    }});
+    return list;
+  }}
+
+  function mbRenderChips() {{
+    const yrEl = document.getElementById('mb-year-chips');
+    const moEl = document.getElementById('mb-month-chips');
+    const indEl = document.getElementById('chips-modelbook');
+    if (!yrEl || !moEl || !indEl) return;
+
+    const yrCounts = {{}};
+    MB_META.forEach(r => {{ yrCounts[r.year] = (yrCounts[r.year] || 0) + 1; }});
+    let yrHtml = `<button class="ind-chip ${{mbState.year === 'ALL' ? 'active' : ''}}" onclick="mbSetYear('ALL')">All Years <span class="mono">${{MB_META.length}}</span></button>`;
+    MB_YEARS.forEach(y => {{
+      yrHtml += `<button class="ind-chip ${{mbState.year === String(y) ? 'active' : ''}}" onclick="mbSetYear('${{y}}')">${{y}} <span class="mono">${{yrCounts[y] || 0}}</span></button>`;
+    }});
+    yrEl.innerHTML = yrHtml;
+
+    const baseYearRows = MB_META.filter(r => mbState.year === 'ALL' || String(r.year) === mbState.year);
+    const moCounts = {{}};
+    baseYearRows.forEach(r => {{ moCounts[r.month] = (moCounts[r.month] || 0) + 1; }});
+    const months = Object.keys(moCounts).sort().reverse();
+    let moHtml = `<button class="ind-chip ${{mbState.month === 'ALL' ? 'active' : ''}}" onclick="mbSetMonth('ALL')">All Months <span class="mono">${{baseYearRows.length}}</span></button>`;
+    if (mbState.year !== 'ALL') {{
+      months.forEach(m => {{
+        moHtml += `<button class="ind-chip ${{mbState.month === m ? 'active' : ''}}" onclick="mbSetMonth('${{m}}')">${{m}} <span class="mono">${{moCounts[m]}}</span></button>`;
+      }});
+    }}
+    moEl.innerHTML = moHtml;
+
+    const baseMoRows = baseYearRows.filter(r => (mbState.month === 'ALL' || r.month === mbState.month) && (mbState.type === 'ALL' || r.type === mbState.type) && r.ft >= mbState.minFT);
+    const indCounts = {{}};
+    baseMoRows.forEach(r => {{
+      if (r.ind && r.ind !== 'Unknown' && r.ind !== '—') indCounts[r.ind] = (indCounts[r.ind] || 0) + 1;
+    }});
+    const topInds = Object.entries(indCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    let indHtml = `<button class="ind-chip ${{mbState.ind === 'ALL' ? 'active' : ''}}" onclick="mbSetInd('ALL')">All Industries <span class="mono">${{baseMoRows.length}}</span></button>`;
+    topInds.forEach(([ind, cnt]) => {{
+      const safe = ind.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+      indHtml += `<button class="ind-chip ${{mbState.ind === ind ? 'active' : ''}}" onclick="mbSetInd('${{safe}}')">${{ind}} <span class="mono">${{cnt}}</span></button>`;
+    }});
+    indEl.innerHTML = indHtml;
+  }}
+
+  function mbPctColor(v) {{
+    if (v >= 30) return '#00e676';
+    if (v >= 10) return '#66bb6a';
+    if (v >= 0) return '#a5d6a7';
+    if (v > -10) return '#ffcdd2';
+    return '#ef5350';
+  }}
+
+  function mbRender() {{
+    mbRenderChips();
+    const list = mbGetFiltered();
+    mbFilteredList = list;
+    const badge = document.getElementById('count-badge-modelbook');
+    if (badge) badge.textContent = (list.length === MB_META.length) ? `${{MB_META.length}}` : `${{list.length}} / ${{MB_META.length}}`;
+
+    const tbody = document.getElementById('mb-table-body');
+    if (tbody) {{
+      const rowsToShow = list.slice(0, 300);
+      tbody.innerHTML = rowsToShow.map((r, i) => {{
+        const tagBadge = r.type === '50R'
+          ? '<span style="color:#38bdf8;font-family:var(--mono);font-size:11px;font-weight:600;">50R</span>'
+          : '<span style="color:#00e676;font-family:var(--mono);font-size:11px;font-weight:600;">BO</span>';
+        const rsTxt = r.rsLive >= 0 ? `<span class="rs-cell">${{r.rsLive}}</span>` : '<span style="color:var(--text-muted)">—</span>';
+        const ftTxt = r.barsSince < 5 ? `<span style="color:var(--cyan);">New (${{r.barsSince}}d)</span>` : `<span style="color:${{mbPctColor(r.ft)}};font-weight:600;">+${{r.ft.toFixed(1)}}%</span> <span style="color:var(--text-muted);font-size:11px;">(${{r.ftDays}}d)</span>`;
+        const nowSign = r.retNow >= 0 ? '+' : '';
+        return `<tr>
+          <td class="rank-cell">${{i + 1}}</td>
+          <td class="sticky-col">
+            <div class="ticker-cell">
+              <span class="mono ticker-sym">${{r.sym}}</span>
+              <button class="copy-btn" onclick="event.stopPropagation(); copyTicker(this, 'NSE:${{r.sym}}')" title="Copy NSE:${{r.sym}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
+            </div>
+          </td>
+          <td>${{tagBadge}}</td>
+          <td class="mono">${{r.date}}</td>
+          <td class="industry-cell">${{r.ind}}</td>
+          <td>₹${{Number(r.close).toLocaleString('en-IN', {{maximumFractionDigits: 1}})}}</td>
+          <td style="color:#00e676;font-weight:600;">+${{r.gain.toFixed(1)}}%</td>
+          <td class="mono" style="color:#ffee58;">${{r.rvol.toFixed(1)}}x</td>
+          <td style="color:#00e676;">+${{r.prior.toFixed(0)}}%</td>
+          <td>${{r.baseDays}}d (<span style="color:#ffcdd2;">-${{r.dd.toFixed(1)}}%</span>)</td>
+          <td>${{ftTxt}}</td>
+          <td style="color:${{mbPctColor(r.retNow)}};font-weight:600;">${{nowSign}}${{r.retNow.toFixed(1)}}%</td>
+          <td>${{rsTxt}}</td>
+          <td><button class="icon-action-btn" onclick="openMBModal('${{r.key}}')" title="Open chart">📊</button></td>
+        </tr>`;
+      }}).join('');
+    }}
+
+    if (mbState.view === 'grid') {{
+      mbRenderGrid(list);
+    }}
+  }}
+
+  function mountMBChart(container, key, year, targetHeight) {{
+    const chunk = mbChartChunks[String(year)];
+    const payload = chunk ? chunk[key] : null;
+    if (!payload || !payload.bars || !payload.bars.length || !window.LightweightCharts) return null;
+    const raw = payload.bars;
+    const chart = LightweightCharts.createChart(container, {{
+      width: container.clientWidth || 360,
+      height: targetHeight,
+      layout: {{ background: {{ color: '#0d1119' }}, textColor: '#9499ad', fontFamily: "'JetBrains Mono', monospace", fontSize: 10 }},
+      grid: {{ vertLines: {{ color: 'rgba(255,255,255,0.03)' }}, horzLines: {{ color: 'rgba(255,255,255,0.03)' }} }},
+      crosshair: {{ mode: LightweightCharts.CrosshairMode.Normal }},
+      rightPriceScale: {{ borderColor: 'rgba(255,255,255,0.08)', scaleMargins: {{ top: 0.08, bottom: 0.24 }} }},
+      timeScale: {{ borderColor: 'rgba(255,255,255,0.08)', visible: true }},
+    }});
+    const cs = chart.addCandlestickSeries({{
+      upColor: '#00e676', downColor: '#ef5350', borderVisible: false, wickUpColor: '#00e676', wickDownColor: '#ef5350',
+      lastValueVisible: true, priceLineVisible: false,
+    }});
+    cs.setData(raw.map(b => ({{ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] }})));
+    cs.setMarkers([{{
+      time: payload.marker,
+      position: 'belowBar',
+      color: payload.type === '50R' ? '#38bdf8' : '#00e676',
+      shape: 'arrowUp',
+      text: payload.type === '50R' ? '50R' : 'BO',
+    }}]);
+    const vs = chart.addHistogramSeries({{ priceFormat: {{ type: 'volume' }}, priceScaleId: '', lastValueVisible: false, priceLineVisible: false, scaleMargins: {{ top: 0.78, bottom: 0 }} }});
+    vs.setData(raw.map(b => ({{ time: b[0], value: b[5], color: b[4] >= b[1] ? 'rgba(0,230,118,0.36)' : 'rgba(239,83,80,0.36)' }})));
+
+    const addLine = (idx, color, vis) => {{
+      const ls = chart.addLineSeries({{ color, lineWidth: 1.5, lastValueVisible: false, priceLineVisible: false, visible: vis }});
+      ls.setData(raw.filter(b => b[idx] !== null).map(b => ({{ time: b[0], value: b[idx] }})));
+      return ls;
+    }};
+    const ema10 = addLine(6, '#38bdf8', currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all');
+    const ema20 = addLine(7, '#b388ff', currentMAMode === '10-20-50' || currentMAMode === 'all');
+    const sma50 = addLine(8, '#ff9100', currentMAMode === '10-50' || currentMAMode === '10-20-50' || currentMAMode === 'all');
+    const sma200 = addLine(9, '#f0f2f6', currentMAMode === 'all');
+    chart.timeScale().fitContent();
+    return {{ chart, bars: raw, candleSeries: cs, volumeSeries: vs, ema10, ema20, sma50, sma200 }};
+  }}
+
+  function mbRenderGrid(list) {{
+    const gridWrap = document.getElementById('view-grid-modelbook');
+    const moreWrap = document.getElementById('mb-grid-more-wrap');
+    if (!gridWrap) return;
+    Object.values(mbChartsCreated).forEach(c => {{ try {{ c.chart.remove(); }} catch (e) {{}} }});
+    mbChartsCreated = {{}};
+
+    const slice = list.slice(0, mbState.gridLimit);
+    if (moreWrap) moreWrap.style.display = list.length > slice.length ? 'block' : 'none';
+
+    gridWrap.innerHTML = slice.map(r => {{
+      const tagColor = r.type === '50R' ? '#38bdf8' : '#00e676';
+      const nowSign = r.retNow >= 0 ? '+' : '';
+      return `<div class="chart-card" data-mb-key="${{r.key}}" data-mb-year="${{r.year}}">
+        <div class="chart-card-header">
+          <div class="chart-card-top">
+            <div class="chart-card-title">
+              <div class="ticker-cell">
+                <span class="mono ticker-sym">${{r.sym}}</span>
+                <button class="copy-btn" onclick="event.stopPropagation(); copyTicker(this, 'NSE:${{r.sym}}')" title="Copy NSE:${{r.sym}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
+              </div>
+              <span class="chart-card-rs" style="color:${{tagColor}};">${{r.type}} · ${{r.date}}</span>
+            </div>
+            <div class="card-header-actions">
+              <a class="icon-action-btn" href="https://www.tradingview.com/chart/?symbol=NSE:${{r.sym}}" target="_blank" rel="noopener" onclick="event.stopPropagation();" title="TradingView">↗</a>
+              <button class="icon-action-btn" onclick="event.stopPropagation(); openMBModal('${{r.key}}')" title="Expand chart">⤢</button>
+            </div>
+          </div>
+          <div class="chart-card-meta"><span>₹${{r.close}} (+${{r.gain}}%)</span><span>Prior +${{r.prior}}% · DD -${{r.dd}}%</span><span>FT <strong style="color:${{mbPctColor(r.ft)}};">+${{r.ft}}%</strong> · Now <strong style="color:${{mbPctColor(r.retNow)}};">${{nowSign}}${{r.retNow}}%</strong></span></div>
+        </div>
+        <div class="chart-card-canvas" id="mb-chart-${{r.key}}"></div>
+      </div>`;
+    }}).join('');
+
+    const yearsNeeded = [...new Set(slice.map(r => r.year))];
+    Promise.all(yearsNeeded.map(ensureMBYearLoaded)).then(() => {{
+      const targetH = currentGridCols === 2 ? 340 : 265;
+      const mountOne = (el) => {{
+        if (!el || mbChartsCreated[el.id]) return;
+        const card = el.closest('.chart-card');
+        if (!card) return;
+        const obj = mountMBChart(el, card.dataset.mbKey, card.dataset.mbYear, targetH);
+        if (obj) mbChartsCreated[el.id] = obj;
+      }};
+      if (typeof IntersectionObserver !== 'undefined') {{
+        const obs = new IntersectionObserver((entries) => {{
+          entries.forEach(en => {{
+            if (!en.isIntersecting) return;
+            mountOne(en.target);
+            obs.unobserve(en.target);
+          }});
+        }}, {{ rootMargin: '320px 0px' }});
+        gridWrap.querySelectorAll('.chart-card-canvas').forEach(el => obs.observe(el));
+      }} else {{
+        gridWrap.querySelectorAll('.chart-card-canvas').forEach(mountOne);
+      }}
+    }});
+  }}
+
+  function openMBModal(key) {{
+    const r = MB_META.find(x => x.key === key);
+    if (!r) return;
+    const modal = document.getElementById('chart-modal');
+    const titleEl = document.getElementById('modal-ticker-title');
+    const tvLink = document.getElementById('modal-tv-link');
+    const container = document.getElementById('modal-chart-canvas');
+    if (!modal || !container) return;
+
+    modalState.isMB = true;
+    modalState.mbKey = key;
+    modalState.tabKey = 'modelbook';
+    modalState.ticker = r.sym;
+    const tagColor = r.type === '50R' ? '#38bdf8' : '#00e676';
+    const nowSign = r.retNow >= 0 ? '+' : '';
+    titleEl.innerHTML = `<span class="mono" style="font-size:16px;font-weight:700;">${{r.sym}}</span>` +
+      `<span class="chart-card-rs" style="color:${{tagColor}};">${{r.type}} · ${{r.date}}</span>` +
+      `<span class="chart-card-meta"><span>₹${{r.close}} (+${{r.gain}}%, ${{r.rvol}}x)</span><span>Prior +${{r.prior}}% · Base ${{r.baseDays}}d (-${{r.dd}}%)</span><span>FT <strong style="color:${{mbPctColor(r.ft)}};">+${{r.ft}}%</strong> · Now <strong style="color:${{mbPctColor(r.retNow)}};">${{nowSign}}${{r.retNow}}%</strong></span></span>`;
+    if (tvLink) {{
+      tvLink.style.display = 'inline-flex';
+      tvLink.href = `https://www.tradingview.com/chart/?symbol=NSE:${{r.sym}}`;
+    }}
+    modal.classList.add('open');
+    if (modalState.chartObj) {{
+      try {{ modalState.chartObj.chart.remove(); }} catch (e) {{}}
+      modalState.chartObj = null;
+    }}
+    container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-family:var(--mono);font-size:12px;">Loading ' + r.year + ' chart...</div>';
+    ensureMBYearLoaded(r.year).then(() => {{
+      if (!modalState.isMB || modalState.mbKey !== key) return;
+      container.innerHTML = '';
+      const h = window.innerWidth <= 600 ? 320 : 480;
+      modalState.chartObj = mountMBChart(container, key, r.year, h);
+    }});
+  }}
+
+  function copyMBTickers(btn, byMonth) {{
+    if (!mbFilteredList.length) return;
+    let text = '';
+    if (!byMonth) {{
+      const seen = new Set();
+      const syms = [];
+      mbFilteredList.forEach(r => {{
+        const tv = 'NSE:' + r.sym.replace(/[&-]/g, '_');
+        if (!seen.has(tv)) {{ seen.add(tv); syms.push(tv); }}
+      }});
+      text = syms.join(',');
+    }} else {{
+      const groups = {{}};
+      mbFilteredList.forEach(r => {{
+        const tv = 'NSE:' + r.sym.replace(/[&-]/g, '_');
+        (groups[r.month] = groups[r.month] || []).push(tv);
+      }});
+      const parts = [];
+      Object.keys(groups).sort().reverse().forEach(mo => {{
+        const uniq = [...new Set(groups[mo])];
+        parts.push(`### ${{mo}},`);
+        parts.push(uniq.join(','));
+      }});
+      text = parts.join('\\n');
+    }}
+    navigator.clipboard.writeText(text).then(() => {{
+      const orig = btn.innerHTML;
+      btn.style.color = 'var(--accent)';
+      btn.textContent = `Copied ${{mbFilteredList.length}}!`;
+      setTimeout(() => {{ btn.innerHTML = orig; btn.style.color = ''; }}, 1600);
+    }});
+  }}
+
+  const modalStateOldUnused = null;
 
   function getVisibleTabTickers(tabKey) {{
     const gridWrap = document.getElementById(`view-grid-${{tabKey}}`);
@@ -3788,6 +4320,8 @@ def generate_dashboard(
     const container = document.getElementById('modal-chart-canvas');
     if (!modal || !container) return;
 
+    modalState.isMB = false;
+    modalState.mbKey = null;
     modalState.tabKey = tabKey;
     modalState.ticker = ticker;
     const item = getVisibleTabTickers(tabKey).find(x => x.ticker === ticker) || {{ ticker, label: ticker, rs: '', metaHtml: '' }};
@@ -3820,11 +4354,19 @@ def generate_dashboard(
       try {{ modalState.chartObj.chart.remove(); }} catch (e) {{}}
       modalState.chartObj = null;
     }}
+    modalState.isMB = false;
+    modalState.mbKey = null;
     modalState.tabKey = null;
     modalState.ticker = null;
   }}
 
   function stepChartModal(delta) {{
+    if (modalState.isMB && modalState.mbKey && mbFilteredList.length) {{
+      const idx = mbFilteredList.findIndex(x => x.key === modalState.mbKey);
+      const nextIdx = idx < 0 ? 0 : (idx + delta + mbFilteredList.length) % mbFilteredList.length;
+      openMBModal(mbFilteredList[nextIdx].key);
+      return;
+    }}
     if (!modalState.tabKey || !modalState.ticker) return;
     const items = getVisibleTabTickers(modalState.tabKey);
     if (!items.length) return;
@@ -3846,6 +4388,11 @@ def generate_dashboard(
     const card = hdr.closest('.chart-card');
     const grid = card?.closest('.chart-grid');
     if (!card || !grid || !grid.id) return;
+    if (grid.id === 'view-grid-modelbook') {{
+      const mbKey = card.getAttribute('data-mb-key');
+      if (mbKey) openMBModal(mbKey);
+      return;
+    }}
     const tabKey = grid.id.replace('view-grid-', '');
     const ticker = card.getAttribute('data-ticker');
     if (tabKey && ticker) openChartModal(tabKey, ticker);

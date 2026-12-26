@@ -107,6 +107,8 @@ STAGING_HISTORY_DIR = os.path.join(STAGING_DIR, "history")
 
 OHLCV_CACHE_FILE = os.path.join(CACHE_DIR, "ohlcv_store.pkl")
 NSE_INDEX_CACHE_FILE = os.path.join(CACHE_DIR, "nse_indices_store.pkl")
+MODEL_BOOK_CACHE_FILE = os.path.join(CACHE_DIR, "model_book_ohlcv.pkl")
+MODEL_BOOK_SCAN_CACHE_FILE = os.path.join(CACHE_DIR, "model_book_scan_cache.pkl")
 CACHE_MAX_BARS = 280        # Keep trailing ~13 months per symbol
 
 # Curated NSE Indices pulled cleanly from official NSE ind_close_all daily archives

@@ -45,6 +45,7 @@ from .rs_engine import (
     find_power_base_reclaim_stocks,
     backfill_industry_10ma_history,
 )
+from .model_book import sync_model_book_cache, build_model_book_assets
 from .report import (
     export_all_stocks,
     export_top_industries,
@@ -272,6 +273,21 @@ def main():
     reclaimed_50_sma = find_reclaimed_50_sma_stocks(stock_rs, universe)
     rs_above_200ma = find_rs_above_200ma_stocks(stock_rs, universe)
 
+    # Sync multi-year Model Book cache & scan month-by-month (2020 -> present)
+    mb_stocks, mb_nifty = sync_model_book_cache(prices, benchmark)
+    mb_data_dirs = list(dict.fromkeys([os.path.join(site_dir, "data"), os.path.join(out_dir, "data")]))
+    mb_meta, mb_years = build_model_book_assets(
+        mb_stocks,
+        mb_nifty,
+        universe,
+        stock_rs,
+        target_data_dirs=mb_data_dirs,
+        out_dir=out_dir,
+        date_stamp=date_stamp,
+        force_recompute=args.force_refresh,
+    )
+    print(f"  ✓ Model Book synced: {len(mb_meta)} breakouts across {len(mb_years)} years ({mb_years[-1] if mb_years else '-'}–{mb_years[0] if mb_years else '-'})")
+
     if args.staging:
         stock_rs.to_csv(os.path.join(out_dir, f"RS_All_Stocks_{date_stamp}.csv"), index=False)
         industry_rs.head(config.TOP_INDUSTRIES_COUNT).to_csv(os.path.join(out_dir, f"RS_Top_Industries_{date_stamp}.csv"), index=False)
@@ -310,6 +326,8 @@ def main():
             power_base_df=power_base,
             reclaimed_50_sma_df=reclaimed_50_sma,
             rs_above_200ma_df=rs_above_200ma,
+            model_book_meta=mb_meta,
+            model_book_years=mb_years,
             prices=prices,
             index_ohlcv=index_ohlcv,
             output_dir=out_dir,
